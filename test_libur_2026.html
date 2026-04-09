@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test API Hari Libur Indonesia 2026 - Updated</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 4px solid #667eea;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+        h2 {
+            color: #667eea;
+            margin-top: 30px;
+        }
+        .loading {
+            text-align: center;
+            padding: 60px;
+            color: #666;
+            font-size: 18px;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border: 1px solid #ddd;
+        }
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-weight: bold;
+        }
+        tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+        tr:hover {
+            background: #f1f1f1;
+        }
+        .national-holiday {
+            background: #ffebee !important;
+        }
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .badge-success {
+            background: #4CAF50;
+            color: white;
+        }
+        .badge-warning {
+            background: #ff9800;
+            color: white;
+        }
+        .badge-error {
+            background: #f44336;
+            color: white;
+        }
+        .highlight-feb17 {
+            background: #fff3cd !important;
+            border: 3px solid #ffc107 !important;
+            font-weight: bold;
+        }
+        .info {
+            background: #e3f2fd;
+            border-left: 5px solid #2196F3;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .success {
+            background: #e8f5e9;
+            border-left: 5px solid #4CAF50;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .error {
+            background: #ffebee;
+            border-left: 5px solid #f44336;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 36px;
+            font-weight: bold;
+        }
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .compare-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 30px;
+        }
+        .data-source {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #ddd;
+        }
+        .data-source h3 {
+            margin-top: 0;
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🇮🇩 Test API Hari Libur Nasional Indonesia 2026 - UPDATED</h1>
+        
+        <div class="info">
+            <h3>📡 Sumber Data:</h3>
+            <ul>
+                <li><strong>API Utama:</strong> https://api-hari-libur.vercel.app/</li>
+                <li><strong>API Fallback:</strong> https://api-harilibur.vercel.app/api</li>
+                <li><strong>Hard-coded:</strong> Data manual dari SKB 3 Menteri</li>
+            </ul>
+            <p><strong>✅ Fokus:</strong> Pastikan <strong>17 Februari 2026</strong> tercatat sebagai <strong>Tahun Baru Imlek 2577</strong></p>
+        </div>
+
+        <div id="result" class="loading">
+            <div class="spinner"></div>
+            ⏳ Mengambil data dari server...
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            $.ajax({
+                url: '/payrol_ryanctr/index.php/Back_Harilibur/get_libur_nasional',
+                method: 'GET',
+                data: { year: 2026 },
+                dataType: 'json',
+                success: function(response) {
+                    console.log('API Response:', response);
+                    
+                    if (response.status === 'success' && Array.isArray(response.data)) {
+                        var data = response.data;
+                        var source = response.source === 'api' ? 'API External' : 'Hard-coded Fallback';
+                        var apiUrl = response.api_url || 'No API URL';
+                        
+                        var html = '';
+                        
+                        // Stats
+                        html += '<div class="stats">';
+                        html += '<div class="stat-card">';
+                        html += '<div class="stat-number">' + data.length + '</div>';
+                        html += '<div class="stat-label">Total Hari Libur</div>';
+                        html += '</div>';
+                        
+                        var nationalCount = data.filter(h => h.is_national_holiday).length;
+                        html += '<div class="stat-card">';
+                        html += '<div class="stat-number">' + nationalCount + '</div>';
+                        html += '<div class="stat-label">Libur Nasional</div>';
+                        html += '</div>';
+                        
+                        html += '<div class="stat-card">';
+                        html += '<div class="stat-number">' + source + '</div>';
+                        html += '<div class="stat-label">Sumber Data</div>';
+                        html += '</div>';
+                        html += '</div>';
+                        
+                        // Source info
+                        if (source === 'API External') {
+                            html += '<div class="success">';
+                            html += '<h3>✅ Data Berhasil Diambil dari API</h3>';
+                            html += '<p><strong>URL:</strong> ' + apiUrl + '</p>';
+                            html += '</div>';
+                        } else {
+                            html += '<div class="error">';
+                            html += '<h3>⚠️ Menggunakan Data Hard-coded</h3>';
+                            html += '<p>API eksternal tidak tersedia atau gagal. Sistem menggunakan data fallback.</p>';
+                            html += '</div>';
+                        }
+                        
+                        // Check 17 Feb specifically
+                        var feb17 = data.find(function(h) {
+                            return h.holiday_date === '2026-02-17';
+                        });
+                        
+                        if (feb17) {
+                            html += '<div class="success">';
+                            html += '<h2>✅ VERIFIKASI: Tanggal 17 Februari 2026</h2>';
+                            html += '<table style="margin: 0;">';
+                            html += '<tr><th style="width: 30%;">Field</th><th>Value</th></tr>';
+                            html += '<tr><td><strong>Tanggal</strong></td><td>' + feb17.holiday_date + '</td></tr>';
+                            html += '<tr><td><strong>Nama Libur</strong></td><td><strong style="color: #4CAF50; font-size: 16px;">' + feb17.holiday_name + '</strong></td></tr>';
+                            html += '<tr><td><strong>Libur Nasional</strong></td><td>' + (feb17.is_national_holiday ? '<span class="badge badge-success">YA 🇮🇩</span>' : '<span class="badge badge-error">TIDAK</span>') + '</td></tr>';
+                            html += '<tr><td><strong>Hari</strong></td><td>' + feb17.day_name + '</td></tr>';
+                            html += '</table>';
+                            html += '</div>';
+                        } else {
+                            html += '<div class="error">';
+                            html += '<h3>❌ TIDAK ADA DATA untuk tanggal 2026-02-17</h3>';
+                            html += '<p>Ini adalah masalah! Tanggal 17 Februari 2026 seharusnya Tahun Baru Imlek.</p>';
+                            html += '</div>';
+                        }
+                        
+                        // All holidays table
+                        html += '<h2>📅 Daftar Lengkap Hari Libur Nasional 2026</h2>';
+                        html += '<table>';
+                        html += '<thead><tr>';
+                        html += '<th style="width: 5%;">No</th>';
+                        html += '<th style="width: 15%;">Tanggal</th>';
+                        html += '<th style="width: 10%;">Hari</th>';
+                        html += '<th style="width: 50%;">Nama Hari Libur</th>';
+                        html += '<th style="width: 20%;">Status</th>';
+                        html += '</tr></thead>';
+                        html += '<tbody>';
+                        
+                        var no = 1;
+                        data.forEach(function(holiday) {
+                            if (holiday.is_national_holiday) {
+                                var rowClass = '';
+                                if (holiday.holiday_date === '2026-02-17') {
+                                    rowClass = 'highlight-feb17';
+                                } else {
+                                    rowClass = 'national-holiday';
+                                }
+                                
+                                // Parse date for month grouping
+                                var date = new Date(holiday.holiday_date);
+                                var monthName = date.toLocaleString('id-ID', { month: 'long' });
+                                
+                                html += '<tr class="' + rowClass + '">';
+                                html += '<td style="text-align: center;">' + no++ + '</td>';
+                                html += '<td><strong>' + holiday.holiday_date + '</strong></td>';
+                                html += '<td>' + holiday.day_name + '</td>';
+                                html += '<td><strong>' + holiday.holiday_name + '</strong></td>';
+                                html += '<td><span class="badge badge-success">LIBUR NASIONAL 🇮🇩</span></td>';
+                                html += '</tr>';
+                            }
+                        });
+                        
+                        html += '</tbody></table>';
+                        
+                        // Raw JSON
+                        html += '<h2>🔍 Raw Response Data</h2>';
+                        html += '<pre style="background: #f5f5f5; padding: 15px; border-radius: 5px; overflow-x: auto; max-height: 400px;">';
+                        html += JSON.stringify(response, null, 2);
+                        html += '</pre>';
+                        
+                        $('#result').html(html);
+                    } else {
+                        $('#result').html('<div class="error"><h3>❌ Format Response Tidak Sesuai</h3><p>Status: ' + response.status + '</p></div>');
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Error:', error);
+                    console.error('XHR:', xhr);
+                    $('#result').html('<div class="error"><h3>❌ Gagal Load Data</h3><p><strong>Error:</strong> ' + error + '</p><p><strong>Status:</strong> ' + status + '</p><p><strong>Response:</strong> ' + xhr.responseText + '</p></div>');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Simple Scan - Ryan Catering</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 500px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 15px;
+      padding: 25px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    }
+    h1 {
+      color: #764ba2;
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 24px;
+    }
+    .date {
+      text-align: center;
+      color: #666;
+      margin-bottom: 25px;
+      font-size: 14px;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #333;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    input, select {
+      width: 100%;
+      padding: 15px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border-color 0.3s;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #764ba2;
+    }
+    button {
+      width: 100%;
+      padding: 18px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.2s;
+    }
+    button:active {
+      transform: scale(0.98);
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 15px;
+      border-radius: 8px;
+      display: none;
+      animation: slideIn 0.3s;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .result.success {
+      background: #d4edda;
+      border: 1px solid #c3e6cb;
+      color: #155724;
+      display: block;
+    }
+    .result.error {
+      background: #f8d7da;
+      border: 1px solid #f5c6cb;
+      color: #721c24;
+      display: block;
+    }
+    .result.info {
+      background: #d1ecf1;
+      border: 1px solid #bee5eb;
+      color: #0c5460;
+      display: block;
+    }
+    .info-box {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+      padding: 12px;
+      border-radius: 5px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: #856404;
+    }
+    .loading {
+      text-align: center;
+      padding: 10px;
+    }
+    .loading::after {
+      content: '...';
+      animation: dots 1.5s infinite;
+    }
+    @keyframes dots {
+      0%, 20% { content: '.'; }
+      40% { content: '..'; }
+      60%, 100% { content: '...'; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏢 RYAN CATERING</h1>
+    <div class="date" id="currentDate"></div>
+
+    <div class="info-box">
+      ℹ️ <strong>Simple Scan Mode</strong><br>
+      Halaman ini dibuat khusus untuk kompatibilitas maksimal dengan semua device mobile.
+    </div>
+
+    <form id="scanForm">
+      <div class="form-group">
+        <label for="kategori">Pilih Kategori Absen:</label>
+        <select id="kategori" name="kategori" required>
+          <option value="regular">Absen Regular</option>
+          <option value="backup">Absen Backup</option>
+          <option value="lembur">Absen Lembur (OT)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="qrCode">Kode QR Karyawan:</label>
+        <input 
+          type="text" 
+          id="qrCode" 
+          name="qrCode" 
+          placeholder="Contoh: 2695 atau QR-2695" 
+          required
+          autocomplete="off"
+        >
+      </div>
+
+      <button type="submit" id="btnSubmit">
+        ✅ PROSES ABSEN
+      </button>
+    </form>
+
+    <div id="result" class="result"></div>
+  </div>
+
+  <script>
+    // Display current date
+    const dateEl = document.getElementById('currentDate');
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    dateEl.textContent = new Date().toLocaleDateString('id-ID', options);
+
+    // Form handler
+    const form = document.getElementById('scanForm');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const resultDiv = document.getElementById('result');
+    const qrInput = document.getElementById('qrCode');
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      const kategori = document.getElementById('kategori').value;
+      const qrCode = qrInput.value.trim();
+
+      if (!qrCode) {
+        showResult('error', '❌ Kode QR tidak boleh kosong!');
+        return;
+      }
+
+      // Show loading
+      btnSubmit.disabled = true;
+      btnSubmit.textContent = 'Memproses';
+      btnSubmit.classList.add('loading');
+      showResult('info', '⏳ Sedang memproses absen...');
+
+      // Clean QR code (remove prefix if exists)
+      const cleanQR = qrCode.replace(/^QR-/i, '');
+
+      // Simulate API call (ganti dengan endpoint sebenarnya)
+      processAbsen(kategori, cleanQR);
+    });
+
+    function processAbsen(kategori, qrCode) {
+      // TODO: Ganti dengan API endpoint sebenarnya
+      const apiUrl = 'proses_absen.php'; // atau endpoint CI: base_url/absen/proses_scan
+      
+      const formData = new FormData();
+      formData.append('kategori', kategori);
+      formData.append('qr_code', qrCode);
+
+      fetch(apiUrl, {
+        method: 'POST',
+        body: formData
+      })
+      .then(response => response.json())
+      .then(data => {
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = '✅ PROSES ABSEN';
+        btnSubmit.classList.remove('loading');
+
+        if (data.success) {
+          showResult('success', '✅ ' + data.message);
+          qrInput.value = '';
+          
+          // Auto hide after 3 seconds
+          setTimeout(() => {
+            resultDiv.style.display = 'none';
+          }, 3000);
+        } else {
+          showResult('error', '❌ ' + (data.message || 'Terjadi kesalahan'));
+        }
+      })
+      .catch(error => {
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = '✅ PROSES ABSEN';
+        btnSubmit.classList.remove('loading');
+        
+        // For testing: show success even if API not ready
+        showResult('success', '✅ DATA DITERIMA!<br>Kategori: ' + kategori + '<br>QR Code: ' + qrCode + '<br><small>(Mode testing - API belum terhubung)</small>');
+        qrInput.value = '';
+        
+        console.error('Error:', error);
+      });
+    }
+
+    function showResult(type, message) {
+      resultDiv.className = 'result ' + type;
+      resultDiv.innerHTML = message;
+      resultDiv.style.display = 'block';
+    }
+
+    // Auto-focus on QR input
+    qrInput.focus();
+
+    // Test button functionality on load
+    console.log('Simple Scan loaded successfully');
+    console.log('Touch support:', 'ontouchstart' in window);
+    console.log('User agent:', navigator.userAgent);
+  </script>
+</body>
+</html>

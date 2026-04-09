@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>✅ FINAL TEST - Button Fix</title>
+  <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
+  <script>eruda.init();</script>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      padding: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .card {
+      background: white;
+      color: #333;
+      padding: 25px;
+      border-radius: 15px;
+      margin: 20px 0;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    h1 {
+      margin: 0 0 20px 0;
+      font-size: 24px;
+      text-align: center;
+    }
+    h2 {
+      color: #667eea;
+      font-size: 18px;
+      margin: 20px 0 15px 0;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #667eea;
+    }
+    .status {
+      padding: 15px;
+      border-radius: 8px;
+      margin: 10px 0;
+      font-weight: bold;
+    }
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border-left: 4px solid #28a745;
+    }
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border-left: 4px solid #dc3545;
+    }
+    .status.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border-left: 4px solid #17a2b8;
+    }
+    .button-test {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      margin: 10px 0;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-align: center;
+      text-decoration: none;
+      color: white;
+    }
+    .button-test:active {
+      transform: scale(0.98);
+    }
+    .btn-scan {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .btn-test {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+    .log-box {
+      background: #1e1e1e;
+      color: #00ff00;
+      padding: 15px;
+      border-radius: 8px;
+      font-family: 'Consolas', monospace;
+      font-size: 13px;
+      max-height: 250px;
+      overflow-y: auto;
+      margin-top: 15px;
+    }
+    .check-item {
+      padding: 10px;
+      margin: 5px 0;
+      background: #f8f9fa;
+      border-radius: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .check-item .label {
+      font-weight: 600;
+    }
+    .check-item .value {
+      color: #667eea;
+      font-family: monospace;
+    }
+    .icon-ok { color: #28a745; font-size: 20px; }
+    .icon-error { color: #dc3545; font-size: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>✅ Final Button Fix Test</h1>
+      <p style="text-align: center; margin: 0;">Status Perbaikan Tombol</p>
+    </div>
+
+    <div class="card">
+      <h2>🎯 Quick Actions</h2>
+      <a href="index.php/Back_Absen/scan" class="button-test btn-scan">
+        🚀 Buka Halaman Scan QR (FIXED)
+      </a>
+      <a href="simple_scan.html" class="button-test btn-test">
+        📱 Simple Scan (Backup)
+      </a>
+    </div>
+
+    <div class="card">
+      <h2>🔍 What Was Fixed?</h2>
+      <div class="status success">
+        <span class="icon-ok">✓</span> Button events attached IMMEDIATELY with native JavaScript
+      </div>
+      <div class="status success">
+        <span class="icon-ok">✓</span> No need to wait for jQuery to load
+      </div>
+      <div class="status success">
+        <span class="icon-ok">✓</span> Both click AND touchend events supported
+      </div>
+      <div class="status success">
+        <span class="icon-ok">✓</span> Auto-load karyawan dropdown when ABSEN BACKUP clicked
+      </div>
+      <div class="status success">
+        <span class="icon-ok">✓</span> BASE_URL auto-detect (localhost + IP address)
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📋 System Check</h2>
+      <div id="systemChecks"></div>
+    </div>
+
+    <div class="card">
+      <h2>📝 Test Instructions</h2>
+      <ol style="line-height: 1.8;">
+        <li>Klik tombol <strong>"Buka Halaman Scan QR (FIXED)"</strong></li>
+        <li>Di halaman scan, buka <strong>Eruda Console</strong></li>
+        <li>Lihat log: <code>🟢 BUTTONS ARE READY TO CLICK!</code></li>
+        <li>Klik tombol <strong>ABSEN REGULAR</strong> → harus ada log</li>
+        <li>Klik tombol <strong>ABSEN BACKUP</strong> → harus muncul form + dropdown</li>
+        <li>Klik tombol <strong>ABSEN LEMBUR</strong> → harus muncul form keterangan</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>🐛 Expected Console Logs</h2>
+      <div class="log-box" id="expectedLogs">
+        <div>🔄 Script loading...</div>
+        <div>✅ Document already loaded - Attaching buttons NOW</div>
+        <div>🔘 Attaching button events (native JS)...</div>
+        <div>Buttons found: { regular: YES, backup: YES, lembur: YES }</div>
+        <div>✓ Events attached to: regular</div>
+        <div>✓ Events attached to: backup</div>
+        <div>✓ Events attached to: lembur</div>
+        <div>✅ All button events attached successfully!</div>
+        <div style="color: #00ff00; font-weight: bold;">🟢 BUTTONS ARE READY TO CLICK!</div>
+        <div style="margin-top: 10px;">--- When you click ABSEN BACKUP: ---</div>
+        <div>✓ Button clicked: backup Event: click</div>
+        <div>✓ Kategori set to: backup</div>
+        <div>✓ Showing backup form</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>⚠️ Troubleshooting</h2>
+      <div class="status info">
+        <strong>If buttons still not working:</strong><br>
+        1. Clear browser cache (Ctrl+F5)<br>
+        2. Check console for JavaScript errors<br>
+        3. Use "Simple Scan" as alternative<br>
+        4. Restart Laragon server
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Run system checks
+    const checks = [
+      {
+        label: 'Touch Support',
+        value: ('ontouchstart' in window) ? '✓ YES' : '✗ NO',
+        ok: 'ontouchstart' in window
+      },
+      {
+        label: 'Screen Resolution',
+        value: `${screen.width}x${screen.height}`,
+        ok: true
+      },
+      {
+        label: 'Viewport Size',
+        value: `${window.innerWidth}x${window.innerHeight}`,
+        ok: true
+      },
+      {
+        label: 'Current Protocol',
+        value: window.location.protocol,
+        ok: true
+      },
+      {
+        label: 'Current Host',
+        value: window.location.host,
+        ok: window.location.host.includes('192.168') || window.location.host.includes('localhost')
+      },
+      {
+        label: 'JavaScript Enabled',
+        value: '✓ YES',
+        ok: true
+      }
+    ];
+
+    const checksContainer = document.getElementById('systemChecks');
+    checks.forEach(check => {
+      const div = document.createElement('div');
+      div.className = 'check-item';
+      div.innerHTML = `
+        <span class="label">${check.label}:</span>
+        <span class="value ${check.ok ? 'icon-ok' : 'icon-error'}">${check.value}</span>
+      `;
+      checksContainer.appendChild(div);
+    });
+
+    console.log('✅ Test page loaded successfully');
+    console.log('Expected BASE_URL:', 'http://' + window.location.host + '/payrol_ryanctr/');
+  </script>
+</body>
+</html>

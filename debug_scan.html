@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debug Scan - Ryan Catering</title>
+  
+  <!-- Load Eruda for mobile debugging -->
+  <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
+  <script>eruda.init();</script>
+  
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h2 {
+      color: #764ba2;
+      margin-bottom: 20px;
+    }
+    .info-box {
+      background: #d1ecf1;
+      border-left: 4px solid #0c5460;
+      padding: 15px;
+      margin-bottom: 20px;
+      border-radius: 5px;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      margin: 10px 0;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+    .btn-success {
+      background: #28a745;
+      color: white;
+    }
+    .btn-warning {
+      background: #ffc107;
+      color: #333;
+    }
+    #log {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 5px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-size: 12px;
+      font-family: monospace;
+    }
+    .log-entry {
+      padding: 3px 0;
+      border-bottom: 1px solid #ddd;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>🔍 Debug Mode - Scan Absensi</h2>
+    
+    <div class="info-box">
+      <strong>📱 Console Debugger Aktif!</strong><br>
+      Klik icon console di pojok kanan bawah untuk melihat error messages.
+    </div>
+
+    <div style="margin-bottom: 20px;">
+      <strong>Status Checks:</strong>
+      <div id="checks" style="margin-top: 10px; font-size: 14px;"></div>
+    </div>
+
+    <button class="btn btn-primary" onclick="testButton()">
+      🧪 Test Button Click
+    </button>
+
+    <button class="btn btn-success" onclick="loadMainApp()">
+      📱 Load Main Application
+    </button>
+
+    <button class="btn btn-warning" onclick="testLibraries()">
+      📚 Test Libraries
+    </button>
+
+    <div id="log"></div>
+  </div>
+
+  <script>
+    console.log('=== DEBUG MODE STARTED ===');
+    console.log('Time:', new Date().toLocaleString());
+    console.log('User Agent:', navigator.userAgent);
+    console.log('Screen:', window.innerWidth + 'x' + window.innerHeight);
+    console.log('Touch Support:', 'ontouchstart' in window);
+
+    // Perform automatic checks
+    function performChecks() {
+      const checks = [];
+      const checksDiv = document.getElementById('checks');
+
+      // Check 1: jQuery
+      if (typeof jQuery !== 'undefined') {
+        checks.push('✅ jQuery: v' + jQuery.fn.jquery);
+      } else {
+        checks.push('❌ jQuery: NOT LOADED');
+      }
+
+      // Check 2: Console
+      checks.push('✅ Console: Working');
+
+      // Check 3: Touch events
+      if ('ontouchstart' in window) {
+        checks.push('✅ Touch Events: Supported');
+      } else {
+        checks.push('⚠️ Touch Events: Not detected (desktop?)');
+      }
+
+      // Check 4: Fetch API
+      if (typeof fetch !== 'undefined') {
+        checks.push('✅ Fetch API: Available');
+      } else {
+        checks.push('❌ Fetch API: NOT AVAILABLE');
+      }
+
+      checksDiv.innerHTML = checks.join('<br>');
+      console.log('=== CHECKS ===');
+      checks.forEach(c => console.log(c));
+    }
+
+    function addLog(message) {
+      const log = document.getElementById('log');
+      const time = new Date().toLocaleTimeString();
+      log.innerHTML += `<div class="log-entry">[${time}] ${message}</div>`;
+      log.scrollTop = log.scrollHeight;
+      console.log(message);
+    }
+
+    function testButton() {
+      addLog('✅ Button clicked successfully!');
+      alert('Button berfungsi! ✅');
+    }
+
+    function loadMainApp() {
+      addLog('Loading main application...');
+      window.location.href = '/payrol_ryanctr/';
+    }
+
+    function testLibraries() {
+      addLog('Testing libraries...');
+      
+      // Test jQuery
+      const jQueryScript = document.createElement('script');
+      jQueryScript.src = 'https://code.jquery.com/jquery-3.6.0.min.js';
+      jQueryScript.onload = function() {
+        addLog('✅ jQuery loaded: v' + jQuery.fn.jquery);
+        
+        // Test if jQuery works
+        try {
+          $('body').css('border', '3px solid green');
+          addLog('✅ jQuery syntax working!');
+        } catch(e) {
+          addLog('❌ jQuery error: ' + e.message);
+        }
+      };
+      jQueryScript.onerror = function() {
+        addLog('❌ Failed to load jQuery');
+      };
+      document.head.appendChild(jQueryScript);
+
+      // Test Html5Qrcode
+      const qrScript = document.createElement('script');
+      qrScript.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+      qrScript.onload = function() {
+        if (typeof Html5Qrcode !== 'undefined') {
+          addLog('✅ Html5Qrcode loaded!');
+        } else {
+          addLog('❌ Html5Qrcode not found after load');
+        }
+      };
+      qrScript.onerror = function() {
+        addLog('❌ Failed to load Html5Qrcode');
+      };
+      document.head.appendChild(qrScript);
+    }
+
+    // Run checks on load
+    performChecks();
+    addLog('Debug page loaded. Console active.');
+
+    // Global error handler
+    window.addEventListener('error', function(e) {
+      addLog('❌ ERROR: ' + e.message + ' at ' + e.filename + ':' + e.lineno);
+      console.error('Global error caught:', e);
+    });
+
+    // Touch test
+    document.addEventListener('touchstart', function() {
+      addLog('Touch detected');
+    }, { once: true });
+  </script>
+</body>
+</html>

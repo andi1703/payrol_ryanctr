@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Buttons Debug</title>
+  <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
+  <script>eruda.init();</script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .test-section {
+      background: white;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h2 {
+      color: #667eea;
+      margin-top: 0;
+    }
+    button {
+      padding: 15px 30px;
+      margin: 10px;
+      font-size: 16px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      width: calc(100% - 20px);
+      font-weight: bold;
+    }
+    .btn-green { background: #28a745; color: white; }
+    .btn-orange { background: #ff9800; color: white; }
+    .btn-blue { background: #007bff; color: white; }
+    .log {
+      background: #1e1e1e;
+      color: #00ff00;
+      padding: 15px;
+      border-radius: 5px;
+      font-family: monospace;
+      font-size: 12px;
+      max-height: 300px;
+      overflow-y: auto;
+      margin-top: 15px;
+    }
+    .log-item {
+      margin: 5px 0;
+      padding: 5px;
+      border-left: 3px solid #00ff00;
+      padding-left: 10px;
+    }
+    .error { border-left-color: #ff0000; color: #ff5555; }
+    .success { border-left-color: #00ff00; color: #00ff00; }
+    .info { border-left-color: #00aaff; color: #00aaff; }
+  </style>
+</head>
+<body>
+  <div class="test-section">
+    <h2>🧪 Test Button Functionality</h2>
+    <p>Test apakah tombol bisa diklik di HP:</p>
+    
+    <button class="btn-green" onclick="testButton('ABSEN REGULAR')">
+      ABSEN REGULAR
+    </button>
+    
+    <button class="btn-orange" onclick="testButton('ABSEN BACKUP')">
+      ABSEN BACKUP
+    </button>
+    
+    <button class="btn-blue" onclick="testButton('ABSEN LEMBUR')">
+      ABSEN LEMBUR (OT)
+    </button>
+  </div>
+
+  <div class="test-section">
+    <h2>📊 Event Log</h2>
+    <div id="log" class="log">
+      <div class="log-item info">Ready to test...</div>
+    </div>
+  </div>
+
+  <div class="test-section">
+    <h2>🔍 Environment Info</h2>
+    <div class="log">
+      <div class="log-item info" id="envInfo">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    let logCount = 0;
+
+    function addLog(message, type = 'info') {
+      logCount++;
+      const log = document.getElementById('log');
+      const item = document.createElement('div');
+      item.className = `log-item ${type}`;
+      item.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+      log.appendChild(item);
+      log.scrollTop = log.scrollHeight;
+      
+      console.log(`[${type.toUpperCase()}] ${message}`);
+    }
+
+    function testButton(buttonName) {
+      addLog(`🖱️ Button clicked: ${buttonName}`, 'success');
+      addLog(`✓ onClick handler working!`, 'success');
+      addLog(`✓ JavaScript execution OK`, 'success');
+      
+      // Test alert
+      setTimeout(() => {
+        alert(`✓ Button "${buttonName}" berfungsi!\n\nTouch event: OK\nJavaScript: OK`);
+        addLog(`✓ Alert shown successfully`, 'success');
+      }, 100);
+    }
+
+    // Load environment info
+    window.addEventListener('DOMContentLoaded', function() {
+      const envInfo = document.getElementById('envInfo');
+      const info = `
+User Agent: ${navigator.userAgent}
+Screen: ${screen.width}x${screen.height}
+Viewport: ${window.innerWidth}x${window.innerHeight}
+Touch Support: ${('ontouchstart' in window) ? 'YES ✓' : 'NO ✗'}
+Location: ${window.location.href}
+Protocol: ${window.location.protocol}
+Host: ${window.location.host}
+      `.trim();
+      
+      envInfo.textContent = info;
+      addLog('✓ Page loaded successfully', 'success');
+      addLog('✓ DOMContentLoaded fired', 'success');
+      
+      // Test touch events
+      document.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('touchstart', function() {
+          addLog(`👆 Touch detected on: ${this.textContent}`, 'info');
+        });
+        
+        btn.addEventListener('click', function() {
+          addLog(`🖱️ Click detected on: ${this.textContent}`, 'info');
+        });
+      });
+      
+      addLog('✓ Touch event listeners attached', 'success');
+    });
+
+    // Global error handler
+    window.addEventListener('error', function(e) {
+      addLog(`❌ ERROR: ${e.message}`, 'error');
+      addLog(`   at ${e.filename}:${e.lineno}`, 'error');
+    });
+
+    addLog('✓ Script loaded', 'success');
+  </script>
+</body>
+</html>

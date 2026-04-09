@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Test Mobile Buttons</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 20px;
+      background: #f0f0f0;
+    }
+    .test-btn {
+      width: 100%;
+      padding: 20px;
+      margin: 10px 0;
+      border: none;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: bold;
+      color: white;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+    }
+    .btn-1 { background: #28a745; }
+    .btn-2 { background: #007bff; }
+    .btn-3 { background: #ffc107; color: #333; }
+    .btn-4 { background: #dc3545; }
+    #log {
+      margin-top: 20px;
+      padding: 15px;
+      background: white;
+      border-radius: 5px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .log-entry {
+      padding: 5px;
+      border-bottom: 1px solid #eee;
+    }
+    .log-success { color: green; }
+    .log-info { color: blue; }
+    .log-error { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Test Mobile Touch Events</h2>
+  <p><strong>Instruksi:</strong> Klik/tap setiap tombol di bawah dan lihat log.</p>
+  
+  <button class="test-btn btn-1" id="btn1">TEST BUTTON 1 (Click)</button>
+  <button class="test-btn btn-2" id="btn2">TEST BUTTON 2 (Touchend)</button>
+  <button class="test-btn btn-3" id="btn3">TEST BUTTON 3 (Both)</button>
+  <button class="test-btn btn-4" id="btnClear">CLEAR LOG</button>
+
+  <div id="log">
+    <div class="log-entry log-info">Log dimulai...</div>
+  </div>
+
+  <script>
+    function addLog(message, type = 'info') {
+      const log = document.getElementById('log');
+      const entry = document.createElement('div');
+      entry.className = `log-entry log-${type}`;
+      const time = new Date().toLocaleTimeString();
+      entry.textContent = `[${time}] ${message}`;
+      log.insertBefore(entry, log.firstChild);
+    }
+
+    // Check capabilities
+    addLog('User Agent: ' + navigator.userAgent, 'info');
+    addLog('Touch Support: ' + ('ontouchstart' in window ? 'YES' : 'NO'), 'info');
+    addLog('Screen Size: ' + window.innerWidth + 'x' + window.innerHeight, 'info');
+
+    // Button 1: Pure click event
+    document.getElementById('btn1').addEventListener('click', function(e) {
+      e.preventDefault();
+      addLog('✅ Button 1 clicked (click event)', 'success');
+      this.style.transform = 'scale(0.95)';
+      setTimeout(() => this.style.transform = 'scale(1)', 200);
+    });
+
+    // Button 2: Touchend event
+    document.getElementById('btn2').addEventListener('touchend', function(e) {
+      e.preventDefault();
+      addLog('✅ Button 2 clicked (touchend event)', 'success');
+      this.style.transform = 'scale(0.95)';
+      setTimeout(() => this.style.transform = 'scale(1)', 200);
+    });
+
+    // Button 2: Also click for desktop
+    document.getElementById('btn2').addEventListener('click', function(e) {
+      if (e.type === 'click' && !('ontouchstart' in window)) {
+        e.preventDefault();
+        addLog('✅ Button 2 clicked (click event on desktop)', 'success');
+      }
+    });
+
+    // Button 3: Both events
+    document.getElementById('btn3').addEventListener('click', function(e) {
+      e.preventDefault();
+      addLog('✅ Button 3 clicked (click event)', 'success');
+      this.style.transform = 'scale(0.95)';
+      setTimeout(() => this.style.transform = 'scale(1)', 200);
+    });
+
+    document.getElementById('btn3').addEventListener('touchend', function(e) {
+      e.preventDefault();
+      addLog('✅ Button 3 clicked (touchend event)', 'success');
+    });
+
+    // Clear button
+    document.getElementById('btnClear').addEventListener('click', function(e) {
+      e.preventDefault();
+      document.getElementById('log').innerHTML = '<div class="log-entry log-info">Log cleared.</div>';
+      addLog('Screen cleared', 'info');
+    });
+
+    // Global touch tracking
+    let touchStartY = 0;
+    document.addEventListener('touchstart', function(e) {
+      touchStartY = e.touches[0].clientY;
+      addLog('Touch detected at Y: ' + touchStartY, 'info');
+    });
+
+    document.addEventListener('touchmove', function(e) {
+      const touchY = e.touches[0].clientY;
+      const diff = touchY - touchStartY;
+      if (Math.abs(diff) > 5) {
+        addLog('Touch move detected (scroll): ' + diff + 'px', 'info');
+      }
+    });
+
+    // Test if console.log works
+    console.log('Test Mobile Buttons - Console Log Working');
+    addLog('Console test passed', 'success');
+
+    // Test setTimeout
+    setTimeout(() => {
+      addLog('setTimeout test passed', 'success');
+    }, 1000);
+  </script>
+</body>
+</html>

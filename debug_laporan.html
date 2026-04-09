@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Laporan Absensi</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <h1>Debug Element Check</h1>
+    <div id="console"></div>
+    
+    <script>
+        function log(msg) {
+            $('#console').append('<div>' + msg + '</div>');
+            console.log(msg);
+        }
+        
+        $(document).ready(function() {
+            log('jQuery loaded: ' + $.fn.jquery);
+            
+            // Load the actual page content
+            $.get('http://localhost/payrol_ryanctr/index.php/Back_Laporan_Absen', function(html) {
+                $('#testFrame').html(html);
+                
+                setTimeout(function() {
+                    log('--- Checking Elements ---');
+                    
+                    var elements = [
+                        'filterType', 'filterKaryawan', 'filterJabatan',
+                        'filterHarian', 'filterPeriode', 'filterPeriode2', 'filterBulanan',
+                        'tanggalHarian', 'tanggalMulai', 'tanggalSelesai', 'bulan',
+                        'btnTampilkan', 'btnReset', 'btnExportExcel',
+                        'tab-harian', 'tab-bulanan',
+                        'content-harian', 'content-bulanan',
+                        'tableHeaderHarian', 'tableBodyHarian',
+                        'tableHeaderBulanan', 'tableBodyBulanan'
+                    ];
+                    
+                    elements.forEach(function(id) {
+                        var el = $('#' + id);
+                        log('#' + id + ': ' + (el.length > 0 ? 'FOUND (' + el.prop('tagName') + ')' : 'NOT FOUND'));
+                    });
+                }, 1000);
+            });
+        });
+    </script>
+    
+    <div id="testFrame" style="display:none;"></div>
+</body>
+</html>
