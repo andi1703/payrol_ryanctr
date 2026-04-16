@@ -763,19 +763,50 @@
       }
 
       /* ============================================================
+         Normalize jabatan — merge e.g. "Nutritionist A/B/C" → "Nutritionist"
+      ============================================================ */
+      function normalizeJabatan(jab) {
+        return String(jab || '').replace(/\s+[A-Za-z](\s*\(\d+\))?$/, '').replace(/\s+\d+$/, '').trim();
+      }
+
+      function getMergedGroups() {
+        // Merge allData groups by normalized jabatan name
+        var merged = {};
+        var order = [];
+        allData.forEach(function(jab) {
+          var key = normalizeJabatan(jab.jabatan);
+          if (!merged[key]) {
+            merged[key] = {
+              jabatan: key,
+              origNames: [],
+              karyawan: []
+            };
+            order.push(key);
+          }
+          merged[key].origNames.push(jab.jabatan);
+          merged[key].karyawan = merged[key].karyawan.concat(jab.karyawan);
+        });
+        return order.map(function(k) {
+          return merged[k];
+        });
+      }
+
+      /* ============================================================
          Tabs
       ============================================================ */
       function renderTabs() {
-        var totalAll = allData.reduce(function(s, j) {
-          return s + j.karyawan.length;
+        var groups = getMergedGroups();
+
+        var totalAll = groups.reduce(function(s, g) {
+          return s + g.karyawan.length;
         }, 0);
 
         var html = '<button class="tab-btn' + (activeTab === 0 ? ' active' : '') + '" data-tab="0">' +
           'Semua (' + totalAll + ')</button>';
 
-        allData.forEach(function(jab, i) {
+        groups.forEach(function(g, i) {
           html += '<button class="tab-btn' + (activeTab === i + 1 ? ' active' : '') + '" data-tab="' + (i + 1) + '">' +
-            esc(jab.jabatan) + ' (' + jab.karyawan.length + ')</button>';
+            esc(g.jabatan) + ' (' + g.karyawan.length + ')</button>';
         });
 
         var bar = document.getElementById('tabsBar');
@@ -797,17 +828,19 @@
          Table
       ============================================================ */
       function renderTable() {
+        var groups = getMergedGroups();
+
         // Build row list based on active tab & search
         var rows = [];
 
         if (activeTab === 0) {
           // Semua - show jabatan section headers
-          allData.forEach(function(jab) {
-            var filtered = filterKaryawan(jab.karyawan);
+          groups.forEach(function(g) {
+            var filtered = filterKaryawan(g.karyawan);
             if (filtered.length > 0) {
               rows.push({
                 type: 'header',
-                jabatan: jab.jabatan,
+                jabatan: g.jabatan,
                 count: filtered.length
               });
               filtered.forEach(function(k, i) {
@@ -820,9 +853,9 @@
             }
           });
         } else {
-          var jab = allData[activeTab - 1];
-          if (jab) {
-            filterKaryawan(jab.karyawan).forEach(function(k, i) {
+          var g = groups[activeTab - 1];
+          if (g) {
+            filterKaryawan(g.karyawan).forEach(function(k, i) {
               rows.push({
                 type: 'row',
                 k: k,

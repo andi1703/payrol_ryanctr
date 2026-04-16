@@ -55,12 +55,12 @@
 
             <div class="col-md-6 mb-3">
               <label class="form-label">Tanggal Lahir</label>
-              <input type="date" name="tanggal_lahir" id="tanggal_lahir" class="form-control" value="<?= date('Y-m-d') ?>">
+              <input type="text" name="tanggal_lahir" id="tanggal_lahir" class="form-control" placeholder="dd/mm/yyyy" autocomplete="off">
             </div>
 
             <div class="col-md-6 mb-3">
               <label class="form-label">Tanggal Masuk Kerja <span class="text-danger">*</span></label>
-              <input type="date" name="tanggal_masuk" id="tanggal_masuk" class="form-control" value="<?= date('Y-m-d') ?>" required>
+              <input type="text" name="tanggal_masuk" id="tanggal_masuk" class="form-control" placeholder="dd/mm/yyyy" autocomplete="off" required>
             </div>
 
             <!-- <div class="col-md-6 mb-3">
@@ -94,7 +94,7 @@
                 <option value="bulanan">Bulanan</option>
               </select>
             </div>
-            
+
             <!-- 
             <div class="col-12 mb-3">
               <div class="card border-info mb-0" style="background:#eaf6ff;">

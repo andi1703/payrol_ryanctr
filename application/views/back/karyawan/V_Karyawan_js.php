@@ -1,3 +1,5 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="<?php echo base_url('assets_back/libs/sweetalert2/sweetalert2.min.js'); ?>"></script>
 <!-- Select2 JS (CDN) -->
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
@@ -28,6 +30,21 @@
     });
 
     load_dropdown();
+
+    // Flatpickr date pickers (format: dd/mm/yyyy, value sent as YYYY-MM-DD)
+    flatpickr('#tanggal_lahir', {
+      dateFormat: 'Y-m-d',
+      altInput: true,
+      altFormat: 'd/m/Y',
+      allowInput: true
+    });
+    flatpickr('#tanggal_masuk', {
+      dateFormat: 'Y-m-d',
+      altInput: true,
+      altFormat: 'd/m/Y',
+      allowInput: true
+    });
+
     // Bind add button
     $(document).on('click', '#btnTambah', function(e) {
       e.preventDefault();
@@ -310,6 +327,14 @@
     // Set default password for new entry
     $('#password').val('123456').attr('placeholder', 'Default: 123456');
     $('#passwordHint').show();
+    // Reset date pickers to today
+    var today = new Date().toISOString().slice(0, 10);
+    if (document.querySelector('#tanggal_lahir') && document.querySelector('#tanggal_lahir')._flatpickr) {
+      document.querySelector('#tanggal_lahir')._flatpickr.setDate(today);
+    }
+    if (document.querySelector('#tanggal_masuk') && document.querySelector('#tanggal_masuk')._flatpickr) {
+      document.querySelector('#tanggal_masuk')._flatpickr.setDate(today);
+    }
     // Clear avatar preview
     removeAvatarPreview();
     // Auto-fill NIP
@@ -525,6 +550,8 @@
                 const intVal = Math.round(raw);
                 $el.val(intVal);
                 $('#bpjs_karyawan_display').val('Rp ' + formatRupiah(intVal));
+              } else if ((key === 'tanggal_lahir' || key === 'tanggal_masuk') && $el[0] && $el[0]._flatpickr) {
+                $el[0]._flatpickr.setDate(data[key] || '', true, 'Y-m-d');
               } else {
                 $el.val(data[key]);
               }

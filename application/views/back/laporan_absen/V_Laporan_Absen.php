@@ -539,14 +539,24 @@
                     <label class="form-label">
                       <i class="bx bx-calendar me-1"></i> Dari Tanggal
                     </label>
-                    <input type="date" class="form-control" id="tanggalMulai" value="<?php echo date('Y-m-d', strtotime('-7 days')); ?>">
+                    <div class="input-group date" id="dpTanggalMulai">
+                      <input type="text" class="form-control" id="tanggalMulai" placeholder="dd/mm/yyyy" autocomplete="off">
+                      <span class="input-group-append">
+                        <span class="input-group-text" style="cursor:pointer;"><i class="bx bx-calendar"></i></span>
+                      </span>
+                    </div>
                   </div>
 
                   <div class="col-lg-3 col-md-6 mb-3">
                     <label class="form-label">
                       <i class="bx bx-calendar-check me-1"></i> Sampai Tanggal
                     </label>
-                    <input type="date" class="form-control" id="tanggalSelesai" value="<?php echo date('Y-m-d'); ?>">
+                    <div class="input-group date" id="dpTanggalSelesai">
+                      <input type="text" class="form-control" id="tanggalSelesai" placeholder="dd/mm/yyyy" autocomplete="off">
+                      <span class="input-group-append">
+                        <span class="input-group-text" style="cursor:pointer;"><i class="bx bx-calendar-check"></i></span>
+                      </span>
+                    </div>
                   </div>
 
                   <div class="col-lg-3 col-md-6 mb-3">

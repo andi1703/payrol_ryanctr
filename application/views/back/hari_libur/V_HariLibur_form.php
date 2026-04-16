@@ -20,7 +20,13 @@
           <div class="row">
             <div class="col-12 mb-3">
               <label class="form-label">Tanggal Libur <span class="text-danger">*</span></label>
-              <input type="date" name="tanggal_libur" id="tanggal_libur" class="form-control" required>
+              <div class="input-group date" id="dpTanggalLibur">
+                <input type="text" id="tanggal_libur_display" class="form-control" placeholder="dd/mm/yyyy" autocomplete="off">
+                <span class="input-group-append">
+                  <span class="input-group-text" style="cursor:pointer;"><i class="bx bx-calendar"></i></span>
+                </span>
+              </div>
+              <input type="hidden" name="tanggal_libur" id="tanggal_libur">
             </div>
             <div class="col-12 mb-3">
               <label class="form-label">Nama Libur <span class="text-danger">*</span></label>
@@ -33,7 +39,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-light" onclick="hideModal('#form-modal-hari-libur-form')">Batal</button>
           <button type="submit" class="btn btn-primary">Simpan</button>
         </div>
       </form>

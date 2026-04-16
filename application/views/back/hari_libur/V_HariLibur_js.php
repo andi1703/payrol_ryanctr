@@ -1,9 +1,28 @@
+<script src="<?php echo base_url('assets_back/libs/bootstrap-datepicker/js/bootstrap-datepicker.min.js'); ?>"></script>
+<script src="<?php echo base_url('assets_back/libs/bootstrap-datepicker/locales/bootstrap-datepicker.id.min.js'); ?>"></script>
 <script src="<?php echo base_url('assets_back/libs/sweetalert2/sweetalert2.min.js'); ?>"></script>
 <script>
   let table;
 
   $(document).ready(function() {
     load_data();
+
+    // Init bootstrap-datepicker
+    $('#dpTanggalLibur').datepicker({
+      format: 'dd/mm/yyyy',
+      autoclose: true,
+      todayHighlight: true,
+      language: 'id',
+      orientation: 'bottom auto'
+    }).on('changeDate', function(e) {
+      // Sync hidden field as YYYY-MM-DD
+      var d = e.date;
+      if (!d) return;
+      var ymd = d.getFullYear() + '-' +
+        String(d.getMonth() + 1).padStart(2, '0') + '-' +
+        String(d.getDate()).padStart(2, '0');
+      $('#tanggal_libur').val(ymd);
+    });
   });
 
   // Helpers to show/hide modal compatible with Bootstrap 4 and 5
@@ -122,6 +141,9 @@
 
   function tambah_data() {
     $('#formHariLibur')[0].reset();
+    $('#tanggal_libur_display').val('');
+    $('#tanggal_libur').val('');
+    $('#dpTanggalLibur').datepicker('update', '');
     $('[name="id"]').val('');
     $('[name="stat"]').val('add');
     $('#form-modal-hari-libur-form .modal-title').text('Tambah Hari Libur');
@@ -176,7 +198,14 @@
         if (response.status === 'success' && response.data) {
           const data = response.data;
           $('[name="id"]').val(data.id);
-          $('[name="tanggal_libur"]').val(data.tanggal_libur);
+          // Set datepicker display and hidden field
+          if (data.tanggal_libur) {
+            var parts = data.tanggal_libur.split('-');
+            var display = parts[2] + '/' + parts[1] + '/' + parts[0];
+            $('#tanggal_libur_display').val(display);
+            $('#dpTanggalLibur').datepicker('setDate', new Date(data.tanggal_libur));
+            $('#tanggal_libur').val(data.tanggal_libur);
+          }
           $('[name="nama_libur"]').val(data.nama_libur);
           $('[name="keterangan"]').val(data.keterangan);
           $('[name="stat"]').val('edit');

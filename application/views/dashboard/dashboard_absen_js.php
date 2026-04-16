@@ -4,6 +4,79 @@
     var showAllRows = false;
     var showLimit = 10;
 
+    // ── Helpers ─────────────────────────────────────────────
+    function formatTime(raw) {
+      if (!raw || raw === '-') return '-';
+      var parts = String(raw).split(' ');
+      var t = parts[1] || parts[0] || '';
+      return t ? t.substring(0, 5) : '-';
+    }
+
+    function kategoriLabel(row) {
+      var k = row.kategori_absen || '';
+      if (k === 'backup') return '<span class="badge bg-warning  text-dark" style="font-size:10px;">Backup</span>';
+      if (k === 'lembur') return '<span class="badge bg-info     text-white" style="font-size:10px;">Overtime</span>';
+      return '<span class="badge bg-success text-white" style="font-size:10px;">Regular</span>';
+    }
+
+    function statusLabel(row) {
+      var k = row.kategori_absen || '';
+      var sk = row.status_kehadiran || '';
+      if (k === 'ijin' || sk === 'ijin') return '<span class="badge bg-warning text-dark"  style="font-size:10px;">Ijin</span>';
+      if (k === 'sakit' || sk === 'sakit') return '<span class="badge bg-danger text-white"  style="font-size:10px;">Sakit</span>';
+      if (k === 'cuti' || sk === 'cuti') return '<span class="badge bg-secondary text-white" style="font-size:10px;">Cuti</span>';
+      var t = parseInt(row.durasi_keterlambatan || row.durasi_menit || 0);
+      if (t > 0) {
+        var jam = Math.floor(t / 60),
+          mnt = t % 60;
+        var dur = jam > 0 ? (jam + 'j' + (mnt > 0 ? ' ' + mnt + 'mnt' : '')) : (mnt + ' Menit');
+        var cls = t >= 30 ? 'bg-danger text-white' : 'bg-warning text-dark';
+        return '<span class="badge ' + cls + '" style="font-size:10px;line-height:1.5;">TELAT<br><small style="font-weight:400;">' + dur + '</small></span>';
+      }
+      return '<span class="badge bg-success text-white" style="font-size:10px;">HADIR</span>';
+    }
+
+    // ── Absen renderer (sorted by arrival, jabatan under name) ──
+    function renderAbsenGrouped(rows, showAll) {
+      if (!rows || !rows.length) {
+        $('#absen_table').html('<div class="text-center text-muted py-3">Tidak ada data</div>');
+        return;
+      }
+
+      var displayRows = showAll ? rows : rows.slice(0, showLimit);
+
+      var html = '<div class="table-responsive"><table class="table table-sm table-hover mb-0" style="font-size:12px;">' +
+        '<thead class="table-light" style="position:sticky;top:0;z-index:2;"><tr>' +
+        '<th>NAMA</th><th style="white-space:nowrap;">MASUK</th><th style="white-space:nowrap;">PULANG</th>' +
+        '<th>KATEGORI</th><th>STATUS</th>' +
+        '</tr></thead><tbody>';
+
+      $.each(displayRows, function(i, row) {
+        var nama = row.nama_karyawan || row.nama || '-';
+        var jabatan = row.nama_jabatan || row.jabatan || '';
+        var isNonScan = ['ijin', 'sakit', 'cuti'].indexOf(row.kategori_absen || '') !== -1 || ['ijin', 'sakit', 'cuti'].indexOf(row.status_kehadiran || '') !== -1;
+        var jamMasuk = isNonScan ? '<span class="text-muted">-</span>' : formatTime(row.jam_scan_masuk);
+        var jamPulang = isNonScan ? '<span class="text-muted">-</span>' :
+          (row.jam_scan_pulang ? formatTime(row.jam_scan_pulang) : '<span class="text-muted">-</span>');
+
+        var namaCell = jabatan ?
+          nama + '<br><span style="font-size:10.5px;color:#888;font-weight:400;">' + jabatan + '</span>' :
+          nama;
+
+        html += '<tr data-nama="' + nama.toLowerCase() + '">' +
+          '<td class="fw-semibold" style="line-height:1.3;">' + namaCell + '</td>' +
+          '<td class="fw-semibold text-dark">' + jamMasuk + '</td>' +
+          '<td class="text-secondary">' + jamPulang + '</td>' +
+          '<td>' + kategoriLabel(row) + '</td>' +
+          '<td>' + statusLabel(row) + '</td>' +
+          '</tr>';
+      });
+
+      html += '</tbody></table></div>';
+      $('#absen_table').html(html);
+      $('#absen_loader').hide();
+    }
+
     // ── Late employees renderer ────────────────────────────
     function renderLateEmployees(rows) {
       if (!Array.isArray(rows)) {
@@ -20,11 +93,7 @@
       }).length;
       var lateLow = lateRows.filter(function(r) {
         var t = parseInt(r.durasi_keterlambatan || r.durasi_menit || 0);
-        return t > 0 && t < 15;
-      }).length;
-      var lateMid = lateRows.filter(function(r) {
-        var t = parseInt(r.durasi_keterlambatan || r.durasi_menit || 0);
-        return t >= 15 && t < 30;
+        return t > 0 && t < 30;
       }).length;
       var lateHigh = lateRows.filter(function(r) {
         var t = parseInt(r.durasi_keterlambatan || r.durasi_menit || 0);
@@ -34,7 +103,6 @@
       $('#total_terlambat').text(lateRows.length);
       $('#stat_ontime').text(ontime);
       $('#stat_late_low').text(lateLow);
-      $('#stat_late_mid').text(lateMid);
       $('#stat_late_high').text(lateHigh);
       $('#late_count_info').text(lateRows.length + ' karyawan terlambat dari ' + rows.length + ' absen');
       $('#late_updated').text(new Date().toLocaleTimeString());
@@ -57,28 +125,33 @@
 
       $.each(lateRows, function(i, r) {
         var nama = r.nama_karyawan || r.nama || '-';
+        var jabatan = r.jabatan || r.nama_jabatan || '';
         var jam = r.jam_scan_masuk || '-';
         var t = parseInt(r.durasi_keterlambatan || r.durasi_menit || 0);
         var badgeClass, label;
         if (t >= 30) {
           badgeClass = 'badge-late-high';
           label = 'Berat';
-        } else if (t >= 15) {
-          badgeClass = 'badge-late-mid';
-          label = 'Sedang';
         } else {
           badgeClass = 'badge-late-low';
           label = 'Ringan';
         }
 
         var barW = maxTelat > 0 ? Math.round((t / maxTelat) * 80) : 0;
-        var barColor = t >= 30 ? '#dc3545' : (t >= 15 ? '#fd7e14' : '#ffc107');
+        var barColor = t >= 30 ? '#dc3545' : '#ffc107';
 
+        var durText = t >= 60 ?
+          (Math.floor(t / 60) + ' jam ' + (t % 60) + ' menit') :
+          (t + ' menit');
+
+        var namaCell = jabatan ?
+          nama + '<br><span style="font-size:11px;color:#888;font-weight:400;">' + jabatan + '</span>' :
+          nama;
         html += '<tr>' +
           '<td class="text-muted">' + (i + 1) + '</td>' +
-          '<td class="fw-semibold">' + nama + '</td>' +
+          '<td class="fw-semibold">' + namaCell + '</td>' +
           '<td>' + jam + '</td>' +
-          '<td><span class="badge ' + badgeClass + '">' + t + ' mnt</span> ' +
+          '<td><span class="badge ' + badgeClass + '">' + durText + '</span> ' +
           '<span class="late-bar" style="width:' + barW + 'px;background:' + barColor + ';"></span>' +
           '</td>' +
           '<td><span class="badge ' + badgeClass + '">' + label + '</span></td>' +
@@ -99,6 +172,7 @@
         var totalKaryawan = res.total_karyawan || 0;
         $('#avg_kehadiran').text(persen + '%');
         $('#hadir_sub').html('<i class="bx bx-group me-1"></i>' + (res.masuk || 0) + ' dari ' + totalKaryawan + ' karyawan');
+        $('#kehadiran_sub').html('<i class="bx bx-group me-1"></i>' + (res.masuk || 0) + ' dari ' + totalKaryawan + ' karyawan');
 
         // Load today's attendance details for the right card
         const today = new Date().toISOString().slice(0, 10);
@@ -162,103 +236,21 @@
             }
 
             if (rows && rows.length) {
-              // Update counters and timestamp
-              $('#rows_count').text(rows.length + ' entri');
-              $('#last_updated').text(new Date().toLocaleString());
+              // Update timestamp
+              $('#last_updated').text(new Date().toLocaleString('id-ID'));
 
-              // Sort rows by most recent input/scan first. Try common timestamp fields.
-              function getRowTime(r) {
-                var candidates = [r.updated_at, r.last_update, r.tanggal_input, r.tanggal, r.created_at, r.created, r.jam_scan_masuk, r.jam_scan, r.waktu_input];
-                for (var i = 0; i < candidates.length; i++) {
-                  var v = candidates[i];
-                  if (!v) continue;
-                  try {
-                    var d = new Date(String(v));
-                    if (!isNaN(d.getTime())) return d.getTime();
-                  } catch (e) {
-                    continue;
-                  }
-                }
-                return 0;
-              }
-
+              // Sort by scan time descending (latest arrival first)
               rows.sort(function(a, b) {
-                return getRowTime(b) - getRowTime(a);
+                var ta = a.jam_scan_masuk || '';
+                var tb = b.jam_scan_masuk || '';
+                return tb.localeCompare(ta);
               });
 
-              var displayRows = showAllRows ? rows : rows.slice(0, showLimit);
-
-              var html = '<div class="table-responsive"><table class="table table-sm table-hover" style="font-size:12px;">' +
-                '<thead class="table-light"><tr>' +
-                '<th style="width:44%">Nama</th><th style="width:14%;white-space:nowrap;">Masuk</th><th style="width:20%">Kategori</th><th style="width:22%">Status</th>' +
-                '</tr></thead><tbody>';
-              $.each(displayRows, function(i, row) {
-                var nama = row.nama_karyawan || row.nama || '-';
-                var jabatan = row.nama_jabatan || row.jabatan || '';
-                var rawJam = row.jam_scan_masuk || '';
-                var telat = (row.durasi_keterlambatan !== undefined && row.durasi_keterlambatan !== null) ?
-                  row.durasi_keterlambatan :
-                  (row.durasi_menit !== undefined ? row.durasi_menit : 0);
-
-                // Show only HH:MM (no date — it's always today)
-                var jamWaktu = '-';
-                if (rawJam && rawJam !== '-') {
-                  var parts = rawJam.split(' ');
-                  var timePart = parts[1] || parts[0] || '';
-                  jamWaktu = timePart ? timePart.substring(0, 5) : '-';
-                }
-
-                // Nama + jabatan
-                var namaCell = '<div class="fw-semibold" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;">' + nama + '</div>' +
-                  (jabatan ? '<div style="font-size:10.5px;color:#999;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;">' + jabatan + '</div>' : '');
-
-                // Kategori badge
-                var kategori = row.kategori_absen || 'normal';
-                var statusKH = row.status_kehadiran || '';
-                var badgeKategori = '';
-                if (kategori === 'backup') {
-                  badgeKategori = '<span class="badge bg-warning text-dark" style="font-size:10.5px;">Backup</span>';
-                } else if (kategori === 'lembur') {
-                  badgeKategori = '<span class="badge bg-info text-white" style="font-size:10.5px;">Overtime</span>';
-                } else {
-                  badgeKategori = '<span class="badge bg-success text-white" style="font-size:10.5px;">Regular</span>';
-                }
-
-                // Status badge — with lateness duration inline when late
-                var telatNum = parseInt(telat) || 0;
-                var statusBadge = '';
-                if (kategori === 'ijin' || statusKH === 'ijin') {
-                  statusBadge = '<span class="badge bg-warning text-dark" style="font-size:10.5px;">Ijin</span>';
-                } else if (kategori === 'sakit' || statusKH === 'sakit') {
-                  statusBadge = '<span class="badge bg-danger" style="font-size:10.5px;">Sakit</span>';
-                } else if (kategori === 'cuti' || statusKH === 'cuti') {
-                  statusBadge = '<span class="badge bg-secondary" style="font-size:10.5px;">Cuti</span>';
-                } else if (telatNum > 0) {
-                  var jam = Math.floor(telatNum / 60);
-                  var mnt = telatNum % 60;
-                  var durStr = jam > 0 ? (jam + ' jam' + (mnt > 0 ? ' ' + mnt + ' menit' : '')) : (mnt + ' menit');
-                  var cls = telatNum >= 30 ? 'bg-danger' : 'bg-warning text-dark';
-                  statusBadge = '<span class="badge ' + cls + '" style="font-size:10.5px;line-height:1.4;display:inline-block;text-align:center font-white; ">TELAT<br><span style="font-weight:400;font-size:9.5px; font-white;">' + durStr + '</span></span>';
-                } else {
-                  statusBadge = '<span class="badge bg-success text-white" style="font-size:10.5px;">Tepat Waktu</span>';
-                }
-
-                var isNonScan = (kategori === 'ijin' || kategori === 'sakit' || kategori === 'cuti' ||
-                  statusKH === 'ijin' || statusKH === 'sakit' || statusKH === 'cuti');
-
-                html += '<tr>' +
-                  '<td style="max-width:0;">' + namaCell + '</td>' +
-                  '<td class="fw-semibold text-dark">' + (isNonScan ? '<span class="text-muted">-</span>' : jamWaktu) + '</td>' +
-                  '<td>' + badgeKategori + '</td>' +
-                  '<td>' + statusBadge + '</td>' +
-                  '</tr>';
-              });
-              html += '</tbody></table></div>';
-              $('#absen_table').html(html);
-              $('#absen_loader').hide();
-              // Render late employees analytics
+              // Store rows globally for search re-filter
+              window._absenAllRows = rows;
+              renderAbsenGrouped(rows, showAllRows);
               renderLateEmployees(rows);
-              // Update toggle button label
+
               if (rows.length > showLimit) {
                 $('#btn_toggle_rows').show().text(showAllRows ? 'Tampilkan Sebagian' : 'Tampilkan Semua');
               } else {
@@ -266,8 +258,10 @@
               }
             } else {
               $('#absen_table').html('Tidak ada data');
-              $('#rows_count').text('0 entri');
-              $('#last_updated').text(new Date().toLocaleString());
+              $('#pill_total').text('Total: 0');
+              $('#pill_hadir').text('HADIR: 0');
+              $('#pill_telat').text('Telat: 0');
+              $('#last_updated').text(new Date().toLocaleString('id-ID'));
               $('#absen_loader').hide();
               renderLateEmployees([]);
             }
@@ -468,7 +462,23 @@
     // Toggle show all / partial
     $(document).on('click', '#btn_toggle_rows', function() {
       showAllRows = !showAllRows;
-      loadSummary();
+      if (window._absenAllRows) {
+        renderAbsenGrouped(window._absenAllRows, showAllRows);
+        $(this).text(showAllRows ? 'Tampilkan Sebagian' : 'Tampilkan Semua');
+      } else {
+        loadSummary();
+      }
+    });
+
+    // Live search in absen table
+    $(document).on('input', '#absen_search', function() {
+      var q = $(this).val().toLowerCase().trim();
+      if (!window._absenAllRows) return;
+      var filtered = q ? window._absenAllRows.filter(function(r) {
+        var nama = (r.nama_karyawan || r.nama || '').toLowerCase();
+        return nama.indexOf(q) !== -1;
+      }) : window._absenAllRows;
+      renderAbsenGrouped(filtered, true);
     });
 
     // Cuti summary: fetch + render logic
@@ -491,7 +501,7 @@
 
       var html = '<div class="cuti-scroll-wrap"><table class="table table-sm table-hover mb-0">' +
         '<thead><tr>' +
-        '<th>#</th><th>Nama Karyawan</th><th>Jabatan</th><th>Kategori</th>' +
+        '<th>#</th><th>Nama Karyawan</th><th>Kategori</th>' +
         '<th class="text-center">Hak</th><th class="text-center">Terpakai</th><th class="text-center">Pending</th><th class="text-center">Sisa</th>' +
         '</tr></thead><tbody>';
 
@@ -562,11 +572,13 @@
             '<span class="cuti-stat-pill cuti-stat-pakai">' + cat.terpakai + '</span>' :
             '<span class="text-muted" style="font-size:12px;">0</span>';
 
+          var namaCutiCell = jabatan && jabatan !== '-' ?
+            nama + '<br><span style="font-size:11px;color:#888;font-weight:400;">' + jabatan + '</span>' :
+            nama;
           if (first) {
             html += '<tr>' +
               '<td rowspan="' + rowspan + '" class="align-middle text-muted">' + rowNum + '</td>' +
-              '<td rowspan="' + rowspan + '" class="align-middle fw-semibold">' + nama + '</td>' +
-              '<td rowspan="' + rowspan + '" class="align-middle" style="font-size:12px;color:#666;">' + jabatan + '</td>';
+              '<td rowspan="' + rowspan + '" class="align-middle fw-semibold">' + namaCutiCell + '</td>';
             first = false;
           } else {
             html += '<tr>';

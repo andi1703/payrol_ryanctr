@@ -1,3 +1,5 @@
+<script src="<?php echo base_url('assets_back/libs/bootstrap-datepicker/js/bootstrap-datepicker.min.js'); ?>"></script>
+<script src="<?php echo base_url('assets_back/libs/bootstrap-datepicker/locales/bootstrap-datepicker.id.min.js'); ?>"></script>
 <script>
   // Silence noisy console.log for this module while preserving console.warn/error
   if (typeof console !== 'undefined') {
@@ -87,6 +89,24 @@
       $(target).addClass('show active');
     });
 
+    // Init bootstrap-datepicker (format: dd/mm/yyyy)
+    var sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    $('#dpTanggalMulai').datepicker({
+      format: 'dd/mm/yyyy',
+      autoclose: true,
+      todayHighlight: true,
+      language: 'id',
+      orientation: 'bottom auto'
+    }).datepicker('setDate', sevenDaysAgo);
+    $('#dpTanggalSelesai').datepicker({
+      format: 'dd/mm/yyyy',
+      autoclose: true,
+      todayHighlight: true,
+      language: 'id',
+      orientation: 'bottom auto'
+    }).datepicker('setDate', new Date());
+
     // Trigger tab show event for Bootstrap 4 compatibility
     $('#gajiTabs a[data-toggle="tab"]').on('shown.bs.tab', function(e) {
       console.log('Tab shown:', $(this).attr('id'));
@@ -95,8 +115,10 @@
     // Reset Filter
     $('#btnReset').on('click', function() {
       console.log('Reset filter clicked');
-      $('#tanggalMulai').val('<?php echo date('Y-m-d', strtotime('-7 days')); ?>');
-      $('#tanggalSelesai').val('<?php echo date('Y-m-d'); ?>');
+      var sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      $('#dpTanggalMulai').datepicker('setDate', sevenDaysAgo);
+      $('#dpTanggalSelesai').datepicker('setDate', new Date());
       $('#filterKaryawan').val('').trigger('change'); // Trigger change for Select2
       // Reset multi-select jabatan
       $('#jabatanCheckboxList input.jabatan-cb').prop('checked', false);
@@ -316,10 +338,18 @@
 
     // Function to get filter parameters
     function getFilterParams() {
+      var mulaiRaw = $('#tanggalMulai').val(); // dd/mm/yyyy
+      var selesaiRaw = $('#tanggalSelesai').val();
+
+      function toYMD(dmy) {
+        if (!dmy) return '';
+        var p = dmy.split('/');
+        return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : '';
+      }
       var params = {
         filter_type: 'periode',
-        tanggal_mulai: $('#tanggalMulai').val(),
-        tanggal_selesai: $('#tanggalSelesai').val()
+        tanggal_mulai: toYMD(mulaiRaw),
+        tanggal_selesai: toYMD(selesaiRaw)
       };
 
       // Tambahan filter karyawan dan jabatan
@@ -582,8 +612,7 @@
       var headerHtml = '<tr>';
       headerHtml += '<th rowspan="3" class="text-center align-middle" style="position: sticky; left: 0; z-index: 10; min-width: 40px; background: #5a6c7d; color: white; font-size: 11px; font-weight: 600;">No</th>';
       headerHtml += '<th rowspan="3" class="text-center align-middle" style="position: sticky; left: 40px; z-index: 10; min-width: 180px; background: #5a6c7d; color: white; font-size: 12px; font-weight: 600;">Nama Karyawan</th>';
-      headerHtml += '<th rowspan="3" class="text-center align-middle" style="position: sticky; left: 220px; z-index: 10; min-width: 140px; background: #5a6c7d; color: white; font-size: 12px; font-weight: 600;">Jabatan</th>';
-      headerHtml += '<th rowspan="3" class="text-center align-middle" style="min-width: 80px; background: #5a6c7d; color: white; font-size: 11px; font-weight: 600;">Status</th>';
+      headerHtml += '<th rowspan="3" class="text-center align-middle" style="position: sticky; left: 220px; z-index: 10; min-width: 140px; white-space: nowrap; background: #5a6c7d; color: white; font-size: 12px; font-weight: 600;">Jabatan</th>';
 
       // Get week of month for header
       var firstDate = dates[0] ? new Date(dates[0]) : new Date();
@@ -708,8 +737,7 @@
         bodyHtml += '<tr>';
         bodyHtml += '<td class="text-center" style="position: sticky; left: 0; z-index: 5; background: #fafbfc; font-weight: 600; color: #5a6c7d; border-right: 1px solid #dee2e6;">' + no++ + '</td>';
         bodyHtml += '<td style="position: sticky; left: 40px; z-index: 5; background: #fff; font-weight: 600; color: #2c3e50; font-size: 13px; border-right: 1px solid #dee2e6;">' + karyawan.nama + '</td>';
-        bodyHtml += '<td style="position: sticky; left: 220px; z-index: 5; background: #fff; color: #5a6c7d; font-size: 13px; border-right: 1px solid #dee2e6;">' + karyawan.jabatan + '</td>';
-        bodyHtml += '<td class="text-center" style="background: #fafbfc; color: #5a6c7d; border-right: 2px solid #adb5bd;">' + karyawan.status + '</td>';
+        bodyHtml += '<td style="position: sticky; left: 220px; z-index: 5; background: #fff; color: #5a6c7d; font-size: 13px; white-space: nowrap; border-right: 1px solid #dee2e6;">' + karyawan.jabatan + '</td>';
 
         // Date columns
         var totalHadir = 0;
@@ -906,11 +934,7 @@
         }
 
         var cellStyle = 'background: ' + bgColor + '; color: ' + textColor + '; border: 1px solid #f0f0f0; padding: 4px 3px;';
-        if (displayText === 'ALFA') {
-          cellStyle += ' font-size: 10px; font-weight: 700;';
-        } else {
-          cellStyle += ' font-size: 11px; font-weight: 500;';
-        }
+        cellStyle += ' font-size: 11px; font-weight: 500;';
 
         return '<td class="text-center" style="' + cellStyle + '">' + displayText + '</td>';
       }
@@ -927,11 +951,11 @@
       var statusText = '';
 
       if (status === 'hadir') {
-        statusText = 'HADIR';
+        statusText = '';
         bgColor = isHoliday ? '#d4edda' : '#a8dabc';
         textColor = '#1e5631';
       } else if (status === 'telat') {
-        statusText = 'TELAT';
+        statusText = '';
         bgColor = isHoliday ? '#ffe4b3' : '#ffd89b';
         textColor = '#7d4f01';
       } else if (status === 'alpha') {
@@ -960,7 +984,7 @@
       }
 
       if (kategori === 'ot') {
-        statusText = 'OT';
+        statusText = '';
         bgColor = isHoliday ? '#c4d9ec' : '#a8c5dd';
         textColor = '#1e4d6b';
       }
@@ -986,6 +1010,12 @@
         tooltip += ' | Backup untuk: ' + namaDiganti + '';
       }
 
+      // Tambah keterangan lembur ke tooltip OT
+      var keteranganLembur = (record.keterangan || '').toString().trim();
+      if (kategori === 'ot' && keteranganLembur !== '') {
+        tooltip += ' | Keterangan: ' + keteranganLembur;
+      }
+
       // Build ultra-compact time display
       var timeDisplay = '';
       if (jamPulang !== '-') {
@@ -1007,11 +1037,21 @@
         backupInfoDisplay = '<div style="font-size: 9px; margin-top: 2px; padding: 1px 3px; background: rgba(0,0,0,0.12); border-radius: 3px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 88px;" title="Backup untuk: ' + namaDiganti + ' (tidak hadir)">📋 ' + shortName + '</div>';
       }
 
+      // Keterangan lembur inline di cell OT
+      var otKeteranganDisplay = '';
+      if (kategori === 'ot' && keteranganLembur !== '') {
+        var shortKet = keteranganLembur.length > 18 ? keteranganLembur.substring(0, 16) + '…' : keteranganLembur;
+        otKeteranganDisplay = '<div style="font-size: 9px; margin-top: 2px; padding: 1px 3px; background: rgba(0,0,0,0.12); border-radius: 3px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 88px;" title="' + keteranganLembur + '">📝 ' + shortKet + '</div>';
+      }
+
       cellContent = '<td class="text-center" style="background: ' + bgColor + '; color: ' + textColor + '; font-size: 11px; font-weight: 600; cursor: pointer; border: 1px solid #e8e8e8; padding: 4px 3px; vertical-align: middle;" title="' + tooltip + '">';
-      cellContent += '<div style="font-size: 11px; line-height: 1.3; margin-bottom: 3px; font-weight: 700;">' + statusText + '</div>';
+      if (statusText) {
+        cellContent += '<div style="font-size: 11px; line-height: 1.3; margin-bottom: 3px; font-weight: 700;">' + statusText + '</div>';
+      }
       cellContent += '<div style="font-size: 10.5px; opacity: 0.9; font-weight: 600; line-height: 1.2; font-family: Consolas, Monaco, monospace;">' + timeDisplay + '</div>';
       cellContent += durationDisplay;
       cellContent += backupInfoDisplay;
+      cellContent += otKeteranganDisplay;
       cellContent += '</td>';
 
       return cellContent;

@@ -44,201 +44,182 @@
   }
 
   function attachButtonEventsImmediate() {
-    console.log('🔘 Attaching button events (native JS)...');
 
-    const buttons = {
-      regular: document.getElementById('btnRegular'),
-      backup: document.getElementById('btnBackup'),
-      lembur: document.getElementById('btnLembur'),
-      ijin: document.getElementById('btnIjin'),
-      sakit: document.getElementById('btnSakit'),
-      cuti: document.getElementById('btnCuti')
-    };
-
-    console.log('Buttons found:', {
-      regular: buttons.regular ? 'YES' : 'NO',
-      backup: buttons.backup ? 'YES' : 'NO',
-      lembur: buttons.lembur ? 'YES' : 'NO',
-      ijin: buttons.ijin ? 'YES' : 'NO',
-      sakit: buttons.sakit ? 'YES' : 'NO',
-      cuti: buttons.cuti ? 'YES' : 'NO'
-    });
-
-    // Handle button clicks
-    function handleKategoriClick(button, kat) {
-      if (!button) return;
-
-      const handler = function(e) {
+    // ── Helpers ────────────────────────────────────────────
+    function addTap(el, fn) {
+      if (!el) return;
+      el.addEventListener('click', fn);
+      el.addEventListener('touchend', function(e) {
         e.preventDefault();
-        e.stopPropagation();
-
-        console.log('✓ Button clicked:', kat, 'Event:', e.type);
-
-        // Remove active class from all
-        Object.values(buttons).forEach(btn => {
-          if (btn) btn.classList.remove('active');
-        });
-
-        // Add active to clicked
-        button.classList.add('active');
-        kategoriAbsen = kat;
-
-        console.log('✓ Kategori set to:', kategoriAbsen);
-
-        // Hide all forms
-        const formBackup = document.getElementById('formPilihBackup');
-        const formLembur = document.getElementById('formKeteranganLembur');
-        const formIjin = document.getElementById('formIjin');
-        const formSakit = document.getElementById('formSakit');
-        const formCuti = document.getElementById('formCuti');
-        const hasilScan = document.getElementById('hasilScan');
-        const readerDiv = document.getElementById('reader');
-        const btnStop = document.getElementById('btnStopScanning');
-        const cameraSelect = document.querySelector('.camera-select');
-        const manualToggle = document.getElementById('btnToggleManual');
-
-        if (formBackup) formBackup.style.display = 'none';
-        if (formLembur) formLembur.style.display = 'none';
-        if (formIjin) formIjin.style.display = 'none';
-        if (formSakit) formSakit.style.display = 'none';
-        if (formCuti) formCuti.style.display = 'none';
-        if (hasilScan) hasilScan.classList.remove('show');
-
-        // Reset backup data
-        backupData = {
-          karyawanYangDiganti: null,
-          namaYangDiganti: null
-        };
-
-        // Show appropriate form based on kategori
-        if (kategoriAbsen === 'backup' && formBackup) {
-          formBackup.style.display = 'block';
-          // Show scanner for backup - user scans karyawan pengganti after filling form
-          if (readerDiv) readerDiv.style.display = 'block';
-          if (btnStop) btnStop.style.display = 'inline-block';
-          if (cameraSelect) cameraSelect.style.display = 'block';
-          if (manualToggle) manualToggle.style.display = 'inline-block';
-          console.log('✓ Showing backup form with scanner');
-
-          // Load karyawan list with Select2 - only for selectBackupKaryawan
-          setTimeout(function() {
-            if (typeof jQuery !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
-              loadKaryawanListForDropdown('selectBackupKaryawan');
-            } else {
-              console.error('❌ jQuery or Select2 not ready yet, retrying...');
-              setTimeout(function() {
-                loadKaryawanListForDropdown('selectBackupKaryawan');
-              }, 500);
-            }
-          }, 100);
-
-          // Try to start camera
-          startScanner();
-        } else if (kategoriAbsen === 'lembur' && formLembur) {
-          formLembur.style.display = 'block';
-          // Show scanner for lembur - user fills keterangan then scans QR
-          if (readerDiv) readerDiv.style.display = 'block';
-          if (btnStop) btnStop.style.display = 'inline-block';
-          if (cameraSelect) cameraSelect.style.display = 'block';
-          if (manualToggle) manualToggle.style.display = 'inline-block';
-          console.log('✓ Showing lembur form with scanner');
-
-          // Try to start camera
-          startScanner();
-        } else if (kategoriAbsen === 'ijin' && formIjin) {
-          formIjin.style.display = 'block';
-          // Hide scanner elements for ijin/sakit/cuti
-          if (readerDiv) readerDiv.style.display = 'none';
-          if (btnStop) btnStop.style.display = 'none';
-          if (cameraSelect) cameraSelect.style.display = 'none';
-          if (manualToggle) manualToggle.style.display = 'none';
-          console.log('✓ Showing ijin form');
-          // Load karyawan list with Select2
-          setTimeout(function() {
-            if (typeof jQuery !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
-              loadKaryawanListForDropdown('selectIjinKaryawan');
-            } else {
-              console.error('❌ jQuery or Select2 not ready yet, retrying...');
-              setTimeout(function() {
-                loadKaryawanListForDropdown('selectIjinKaryawan');
-              }, 500);
-            }
-          }, 100);
-        } else if (kategoriAbsen === 'sakit' && formSakit) {
-          formSakit.style.display = 'block';
-          if (readerDiv) readerDiv.style.display = 'none';
-          if (btnStop) btnStop.style.display = 'none';
-          if (cameraSelect) cameraSelect.style.display = 'none';
-          if (manualToggle) manualToggle.style.display = 'none';
-          console.log('✓ Showing sakit form');
-          // Load karyawan list with Select2
-          setTimeout(function() {
-            if (typeof jQuery !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
-              loadKaryawanListForDropdown('selectSakitKaryawan');
-            } else {
-              console.error('❌ jQuery or Select2 not ready yet, retrying...');
-              setTimeout(function() {
-                loadKaryawanListForDropdown('selectSakitKaryawan');
-              }, 500);
-            }
-          }, 100);
-        } else if (kategoriAbsen === 'cuti' && formCuti) {
-          formCuti.style.display = 'block';
-          if (readerDiv) readerDiv.style.display = 'none';
-          if (btnStop) btnStop.style.display = 'none';
-          if (cameraSelect) cameraSelect.style.display = 'none';
-          if (manualToggle) manualToggle.style.display = 'none';
-          console.log('✓ Showing cuti form');
-          // Load karyawan list with Select2
-          const cutiApiUrl = (BASE_URL.endsWith('/') ? BASE_URL : BASE_URL + '/') + 'Back_Karyawan/get_karyawan_with_hak_cuti';
-          setTimeout(function() {
-            if (typeof jQuery !== 'undefined' && typeof $.fn.select2 !== 'undefined') {
-              loadKaryawanListForDropdown('selectCutiKaryawan', cutiApiUrl);
-              loadKaryawanListForDropdown('selectKaryawanPengganti'); // Load karyawan pengganti
-            } else {
-              console.error('❌ jQuery or Select2 not ready yet, retrying...');
-              setTimeout(function() {
-                loadKaryawanListForDropdown('selectCutiKaryawan', cutiApiUrl);
-                loadKaryawanListForDropdown('selectKaryawanPengganti'); // Load karyawan pengganti
-              }, 500);
-            }
-          }, 100);
-        } else {
-          // Regular - show scanner
-          if (readerDiv) readerDiv.style.display = 'block';
-          if (cameraSelect) cameraSelect.style.display = 'block';
-          if (manualToggle) manualToggle.style.display = 'inline-block';
-        }
-
-        return false;
-      };
-
-      // Attach both click and touchend
-      button.addEventListener('click', handler);
-      button.addEventListener('touchend', handler);
-      console.log('✓ Events attached to:', kat);
+        fn(e);
+      });
     }
 
-    handleKategoriClick(buttons.regular, 'regular');
-    handleKategoriClick(buttons.backup, 'backup');
-    handleKategoriClick(buttons.lembur, 'lembur');
-    handleKategoriClick(buttons.ijin, 'ijin');
-    handleKategoriClick(buttons.sakit, 'sakit');
-    handleKategoriClick(buttons.cuti, 'cuti');
+    const panelISC = document.getElementById('panelIjinSakitCuti');
+    const manualDiv = document.getElementById('manualInput');
+    const camSelectWrap = document.getElementById('camSelectWrap');
+    const scanFrame = document.getElementById('scanFrame');
+    const scanHint = document.getElementById('scanHint');
+    const btnStop = document.getElementById('btnStopScanning');
 
-    console.log('✅ All button events attached successfully!');
+    // ── Mode: Scan Absen ───────────────────────────────────
+    function setModeScan() {
+      if (panelISC) panelISC.style.display = 'none';
+      if (camSelectWrap) camSelectWrap.style.display = 'flex';
+      if (btnStop) btnStop.style.display = 'flex';
+      if (manualDiv) manualDiv.style.display = 'none';
+      if (scanFrame) scanFrame.style.display = 'block';
+      if (scanHint) scanHint.style.display = 'block';
+      var hasilScan = document.getElementById('hasilScan');
+      if (hasilScan) hasilScan.classList.remove('show');
+      // Toggle active state
+      var bScan = document.getElementById('btnModeScan');
+      var bISC = document.getElementById('btnModeISC');
+      if (bScan) bScan.classList.add('active');
+      if (bISC) bISC.classList.remove('active');
+      startScanner();
+    }
 
-    // Add visual indicator that buttons are ready
-    Object.values(buttons).forEach(btn => {
-      if (btn) {
-        btn.style.cursor = 'pointer';
-        btn.style.opacity = '1';
-        // Add pulsing animation to show they're clickable
-        btn.style.transition = 'all 0.3s ease';
-      }
+    // ── Mode: Ijin / Sakit / Cuti ─────────────────────────
+    function setModeISC() {
+      if (panelISC) panelISC.style.display = 'block';
+      if (camSelectWrap) camSelectWrap.style.display = 'none';
+      if (btnStop) btnStop.style.display = 'none';
+      if (manualDiv) manualDiv.style.display = 'none';
+      if (scanFrame) scanFrame.style.display = 'none';
+      if (scanHint) scanHint.style.display = 'none';
+      var hasilScan = document.getElementById('hasilScan');
+      if (hasilScan) hasilScan.classList.remove('show');
+      // Toggle active state
+      var bScan = document.getElementById('btnModeScan');
+      var bISC = document.getElementById('btnModeISC');
+      if (bScan) bScan.classList.remove('active');
+      if (bISC) bISC.classList.add('active');
+      // Hide all ISC forms & reset buttons
+      ['formIjin', 'formSakit', 'formCuti'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      ['btnIjin', 'btnSakit', 'btnCuti'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('active');
+      });
+      stopScanner();
+    }
+
+    addTap(document.getElementById('btnModeScan'), function(e) {
+      e.preventDefault();
+      setModeScan();
+    });
+    addTap(document.getElementById('btnModeISC'), function(e) {
+      e.preventDefault();
+      setModeISC();
     });
 
-    // Show ready indicator in console
+    // ── ISC sub-buttons ────────────────────────────────────
+    function handleISCBtn(btnId, formId, selectId) {
+      addTap(document.getElementById(btnId), function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        // Deactivate siblings
+        ['btnIjin', 'btnSakit', 'btnCuti'].forEach(function(id) {
+          var b = document.getElementById(id);
+          if (b) b.classList.remove('active');
+        });
+        ['formIjin', 'formSakit', 'formCuti'].forEach(function(id) {
+          var f = document.getElementById(id);
+          if (f) f.style.display = 'none';
+        });
+        var btn = document.getElementById(btnId);
+        var form = document.getElementById(formId);
+        if (btn) btn.classList.add('active');
+        if (form) form.style.display = 'block';
+        if (selectId) {
+          setTimeout(function() {
+            if (typeof loadKaryawanListForDropdown !== 'undefined') loadKaryawanListForDropdown(selectId);
+          }, 100);
+        }
+      });
+    }
+    handleISCBtn('btnIjin', 'formIjin', 'selectIjinKaryawan');
+    handleISCBtn('btnSakit', 'formSakit', 'selectSakitKaryawan');
+    handleISCBtn('btnCuti', 'formCuti', null);
+
+    // Extra cuti dropdowns
+    addTap(document.getElementById('btnCuti'), function() {
+      setTimeout(function() {
+        if (typeof loadKaryawanListForDropdown !== 'undefined') {
+          var cutiApiUrl = (BASE_URL.endsWith('/') ? BASE_URL : BASE_URL + '/') + 'Back_Karyawan/get_karyawan_with_hak_cuti';
+          loadKaryawanListForDropdown('selectCutiKaryawan', cutiApiUrl);
+          loadKaryawanListForDropdown('selectKaryawanPengganti');
+        }
+      }, 150);
+    });
+
+    // ── Category picker inside #hasilScan ─────────────────
+    function handleKatPick(btnId, kat) {
+      addTap(document.getElementById(btnId), function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        kategoriAbsen = kat;
+        ['btnKatRegular', 'btnKatBackup', 'btnKatLembur'].forEach(function(id) {
+          var b = document.getElementById(id);
+          if (b) b.classList.remove('active');
+        });
+        var btn = document.getElementById(btnId);
+        if (btn) btn.classList.add('active');
+
+        var inlineBackup = document.getElementById('inlineFormBackup');
+        var inlineLembur = document.getElementById('inlineFormLembur');
+        if (inlineBackup) inlineBackup.style.display = (kat === 'backup') ? 'block' : 'none';
+        if (inlineLembur) inlineLembur.style.display = (kat === 'lembur') ? 'block' : 'none';
+
+        if (kat === 'backup') {
+          setTimeout(function() {
+            if (typeof loadKaryawanListForDropdown !== 'undefined') loadKaryawanListForDropdown('selectBackupKaryawan');
+          }, 100);
+        }
+
+        // Show confirm section first (instant feedback)
+        var confirmSection = document.getElementById('scanConfirmSection');
+        if (confirmSection) confirmSection.style.display = 'block';
+
+        // Fetch precheck and show inline badge (no popup)
+        var precheckBadge = document.getElementById('precheckBadge');
+        if (precheckBadge && currentKaryawanId) {
+          precheckBadge.innerHTML = '';
+          precheckBadge.style.display = 'none';
+          $.getJSON(BASE_URL + 'Back_Absen/api_precheck_masuk', {
+              karyawan_id: currentKaryawanId
+            })
+            .done(function(precheck) {
+              if (!precheck || precheck.status !== 'success') return;
+              var _jam = precheck.jam_sekarang || new Date().toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit'
+              });
+              var isTelat = precheck.status_kehadiran === 'telat' && precheck.durasi_formatted;
+              var topBg = isTelat ? '#dc2626' : '#22c55e';
+              var botBg = isTelat ? '#b91c1c' : '#16a34a';
+              var topTxt = isTelat ? ('TERLAMBAT ' + precheck.durasi_formatted) : 'TEPAT WAKTU';
+              precheckBadge.innerHTML =
+                '<div style="background:' + topBg + ';color:#fff;padding:9px 12px 7px;text-align:center;">' +
+                '<div style="font-size:13px;font-weight:800;letter-spacing:1px;">' + topTxt + '</div>' +
+                '</div>' +
+                '<div style="background:' + botBg + ';color:#fff;padding:6px 12px 10px;text-align:center;">' +
+                '<div style="font-size:9px;font-weight:700;opacity:.85;letter-spacing:1px;">JAM MASUK</div>' +
+                '<div style="font-size:20px;font-weight:800;letter-spacing:2px;">' + _jam + '</div>' +
+                '</div>';
+              precheckBadge.style.display = 'block';
+            });
+        }
+      });
+    }
+    handleKatPick('btnKatRegular', 'regular');
+    handleKatPick('btnKatBackup', 'backup');
+    handleKatPick('btnKatLembur', 'lembur');
+
+    console.log('✅ All button events attached (new flow)!');
     console.log('🟢 BUTTONS ARE READY TO CLICK!');
   }
 
@@ -414,19 +395,16 @@
         console.log('Toggle manual clicked:', e.type);
 
         const manualDiv = $('#manualInput');
-        const readerDiv = $('#reader');
-        const cameraSelect = $('.camera-select');
+        const cameraSelectWrap = $('#camSelectWrap');
 
         if (manualDiv.is(':visible')) {
           manualDiv.slideUp();
-          readerDiv.slideDown();
-          cameraSelect.slideDown();
+          cameraSelectWrap.slideDown();
           $(this).html('<i class="bx bx-keyboard"></i> Atau Input QR Code Manual');
           console.log('Switched to camera mode');
         } else {
           manualDiv.slideDown();
-          readerDiv.slideUp();
-          cameraSelect.slideUp();
+          cameraSelectWrap.slideUp();
           $(this).html('<i class="bx bx-video"></i> Atau Gunakan Kamera');
           setTimeout(() => $('#txtManualQR').focus(), 300);
           console.log('Switched to manual input mode');
@@ -453,12 +431,16 @@
         }
       });
 
-      // Process Absen - Use event delegation with touch
+      // Process Absen — validate category is picked, then show confirmation popup
       $(document).on('click touchend', '#btnProses', function(e) {
         e.preventDefault();
         e.stopPropagation();
-        console.log('Process absen clicked:', e.type);
-        prosesAbsen();
+        var anyActive = document.querySelector('#scanKategoriPicker .btn-kat-pick.active');
+        if (!anyActive) {
+          Swal.fire('Peringatan', 'Pilih kategori absen terlebih dahulu.', 'warning');
+          return false;
+        }
+        showCheckinConfirmation();
         return false;
       });
 
@@ -786,52 +768,44 @@
     var _now = new Date();
     var today = _now.getFullYear() + '-' + String(_now.getMonth() + 1).padStart(2, '0') + '-' + String(_now.getDate()).padStart(2, '0');
 
-    // Selalu cek dulu apakah ada sesi yang belum check-out (hari ini maupun kemarin)
+    // Cek dulu apakah ada sesi yang belum check-out — jika ada, tunjukkan checkout popup dulu
     $.getJSON(BASE_URL + 'Back_Absen/api_check_absensi_today/' + currentKaryawanId)
       .done(function(res) {
         if (res && res.status === 'success' && res.count > 0) {
 
-          // 1. Prioritas pertama: cari sesi lupa pulang dari HARI SEBELUMNYA
+          // 1. Prioritas pertama: sesi lupa pulang dari HARI SEBELUMNYA
           var prevUnchecked = res.data.filter(function(r) {
             var rDate = r.tanggal || (r.jam_scan_masuk ? r.jam_scan_masuk.substring(0, 10) : '');
             return !r.jam_scan_pulang && rDate !== today;
           });
           if (prevUnchecked.length > 0) {
-            // Tampilkan popup checkout untuk sesi yang terlupakan
             showCheckoutConfirmation(prevUnchecked[0].kategori_absen, prevUnchecked[0].jam_scan_masuk);
             return;
           }
 
-          // 2. Cek sesi hari ini yang belum check-out (scan pulang)
+          // 2. Sesi hari ini yang belum check-out
           var kategoriToCheck = kategoriAbsen === 'regular' ? 'normal' : kategoriAbsen;
           var todayUnchecked = res.data.filter(function(r) {
             var rDate = r.tanggal || (r.jam_scan_masuk ? r.jam_scan_masuk.substring(0, 10) : '');
             return r.kategori_absen === kategoriToCheck && rDate === today && !r.jam_scan_pulang;
           });
           if (todayUnchecked.length > 0) {
-            showCheckoutConfirmation(kategoriToCheck, null);
+            showCheckoutConfirmation(kategoriToCheck, todayUnchecked[0].jam_scan_masuk);
             return;
           }
         }
 
-        // Tidak ada sesi pending -> lanjut ke popup check-in
-        _fetchPrecheckAndShowPopup();
+        // Tidak ada sesi pending → langsung proses check-in (no popup)
+        prosesAbsen();
       })
       .fail(function() {
-        _fetchPrecheckAndShowPopup();
+        prosesAbsen();
       });
   }
 
   function _fetchPrecheckAndShowPopup() {
-    $.getJSON(BASE_URL + 'Back_Absen/api_precheck_masuk', {
-        karyawan_id: currentKaryawanId
-      })
-      .done(function(precheck) {
-        _showCheckinPopup(precheck);
-      })
-      .fail(function() {
-        _showCheckinPopup(null);
-      });
+    // Kept for compatibility — not called in new flow
+    prosesAbsen();
   }
 
   /**
@@ -839,7 +813,7 @@
    * @param {string} kategori  - kategori absen yang belum checkout
    * @param {string|null} jamMasukLama - datetime masuk sesi lama (untuk notif lupa pulang)
    */
-  function showCheckoutConfirmation(kategori, jamMasukLama) {
+  function showCheckoutConfirmation(kategori, jamMasuk) {
     var _kd = currentKaryawanData || {};
     var _nama = _kd.nama || _kd.nama_karyawan || '-';
     var _jabatan = _kd.jabatan || _kd.jabatan_nama || '-';
@@ -847,38 +821,63 @@
       BASE_URL + 'uploads/avatar/' + _kd.avatar :
       BASE_URL + 'assets_back/images/users/avatar-1.jpg';
 
-    var _jamSekarang = new Date().toLocaleTimeString('id-ID', {
+    var _now = new Date();
+    var _jamSekarang = _now.toLocaleTimeString('id-ID', {
       hour: '2-digit',
       minute: '2-digit'
     });
 
+    // Kategori label untuk judul popup
+    var _katLabel = kategori === 'normal' ? 'REGULAR' :
+      kategori === 'backup' ? 'BACKUP' :
+      kategori === 'lembur' ? 'OVERTIME' : (kategori || '').toUpperCase();
+
+    // Hitung durasi kerja jika jam masuk tersedia
+    var durasiHtml = '';
+    if (jamMasuk) {
+      var _masukDate = new Date(jamMasuk);
+      var diffMs = _now - _masukDate;
+      if (diffMs > 0) {
+        var diffMin = Math.floor(diffMs / 60000);
+        var jamKerja = Math.floor(diffMin / 60);
+        var menitKerja = diffMin % 60;
+        var durasiText = (jamKerja > 0 ? jamKerja + ' JAM ' : '') + menitKerja + ' MENIT';
+        durasiHtml = '<div style="font-size:11px;font-weight:700;letter-spacing:.5px;margin-top:7px;opacity:.9;">TOTAL JAM KERJA : ' + durasiText + '</div>';
+      }
+    }
+
     // Keterangan sesi lama jika ini dari lupa absen pulang hari sebelumnya
     var infoLamaHtml = '';
-    if (jamMasukLama) {
-      var _tglLama = new Date(jamMasukLama).toLocaleString('id-ID', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-      var _katLabel = kategori === 'normal' ? 'Regular' :
-        kategori === 'backup' ? 'Backup' :
-        kategori === 'lembur' ? 'Overtime' : kategori;
-      infoLamaHtml =
-        '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;margin-bottom:12px;width:100%;text-align:center;">' +
-        '<div style="font-size:11px;color:#dc2626;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">⚠ Lupa Absen Pulang</div>' +
-        '<div style="font-size:12px;color:#7f1d1d;">Masuk: <strong>' + _tglLama + '</strong> (' + _katLabel + ')</div>' +
-        '</div>';
+    if (jamMasuk) {
+      var _masukDay = new Date(jamMasuk).toDateString();
+      var _todayStr = _now.toDateString();
+      if (_masukDay !== _todayStr) {
+        var _katLabelDisplay = kategori === 'normal' ? 'Regular' :
+          kategori === 'backup' ? 'Backup' :
+          kategori === 'lembur' ? 'Overtime' : kategori;
+        var _tglLama = new Date(jamMasuk).toLocaleString('id-ID', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+        infoLamaHtml =
+          '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;margin-bottom:12px;width:100%;text-align:center;">' +
+          '<div style="font-size:11px;color:#dc2626;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">⚠ Lupa Absen Pulang</div>' +
+          '<div style="font-size:12px;color:#7f1d1d;">Masuk: <strong>' + _tglLama + '</strong> (' + _katLabelDisplay + ')</div>' +
+          '</div>';
+      }
     }
 
     var badgeHtml =
-      '<div style="background:#0891b2;color:#fff;border-radius:8px 8px 0 0;padding:14px 12px 10px;text-align:center;">' +
-      '<div style="font-size:17px;font-weight:800;letter-spacing:1px;">ABSEN PULANG</div>' +
+      '<div style="background:#0891b2;color:#fff;border-radius:8px 8px 0 0;padding:12px 12px 10px;text-align:center;">' +
+      '<div style="font-size:15px;font-weight:800;letter-spacing:1px;">CHECK-OUT &nbsp;&bull;&nbsp; ' + _katLabel + '</div>' +
       '</div>' +
       '<div style="background:#0e7490;color:#fff;border-radius:0 0 8px 8px;padding:8px 12px 14px;text-align:center;">' +
       '<div style="font-size:10px;font-weight:700;opacity:.85;letter-spacing:1px;">JAM PULANG</div>' +
       '<div style="font-size:22px;font-weight:800;letter-spacing:2px;">' + _jamSekarang + '</div>' +
+      durasiHtml +
       '</div>';
 
     var cardHtml =
@@ -996,27 +995,38 @@
     const statusDiv = $('#cameraStatus');
     statusDiv.show();
 
+    var dotColor = '#10b981'; // green default
     if (type === 'error') {
       statusDiv.css({
-        'background': '#f8d7da',
-        'color': '#721c24',
-        'border': '1px solid #f5c6cb'
+        'background': '#fef2f2',
+        'color': '#991b1b',
+        'border-color': '#fecaca'
       });
+      dotColor = '#ef4444';
     } else if (type === 'success') {
       statusDiv.css({
-        'background': '#d4edda',
-        'color': '#155724',
-        'border': '1px solid #c3e6cb'
+        'background': '#ecfdf5',
+        'color': '#065f46',
+        'border-color': '#a7f3d0'
       });
+      dotColor = '#10b981';
+    } else if (type === 'warning') {
+      statusDiv.css({
+        'background': '#fffbeb',
+        'color': '#92400e',
+        'border-color': '#fde68a'
+      });
+      dotColor = '#f59e0b';
     } else {
       statusDiv.css({
-        'background': '#d1ecf1',
-        'color': '#0c5460',
-        'border': '1px solid #bee5eb'
+        'background': '#eff6ff',
+        'color': '#1e40af',
+        'border-color': '#93c5fd'
       });
+      dotColor = '#3b82f6';
     }
 
-    statusDiv.html('<i class="bx bx-info-circle"></i> ' + message);
+    statusDiv.html('<span class="dot" style="background:' + dotColor + ';"></span> ' + message);
   }
 
   /**
@@ -1660,93 +1670,64 @@
   }
 
   /**
-   * Fetch karyawan data and process
+   * Fetch karyawan data and process — Hybrid Smart Detection
+   *   0 active sessions → check-in with category picker
+   *   1 active session  → auto checkout popup
+   *   2+ active sessions → user picks which session to close
    */
   function fetchKaryawanAndProcess(karyawanId) {
-    // Fetch karyawan data
     $.ajax({
       url: BASE_URL + 'Back_Karyawan/get_by_id/' + karyawanId,
       type: 'GET',
       dataType: 'json',
       success: function(response) {
-        console.log('API Response:', response);
 
-        // Check if response has error status
         if (response.status && response.status === 'error') {
           Swal.fire('Error', response.message || 'Karyawan tidak ditemukan', 'error');
           setTimeout(() => startScanner(), 2000);
           return;
         }
 
-        // Check if we have valid data
         if (response && (response.karyawan_id || response.id)) {
           currentKaryawanId = response.karyawan_id || response.id;
           currentKaryawanData = response;
 
-          // Display data
-          const namaKaryawan = response.nama || response.nama_karyawan || '-';
+          // Populate hasilScan info
+          var namaKaryawan = response.nama || response.nama_karyawan || '-';
           $('#namaKaryawan').text(namaKaryawan);
           $('#nikKaryawan').text(response.nip || response.nik || '-');
           $('#jabatanKaryawan').text(response.jabatan || response.jabatan_nama || '-');
+          var _avatarSrc = (response.avatar && response.avatar !== '-') ?
+            BASE_URL + 'uploads/avatar/' + response.avatar :
+            BASE_URL + 'assets_back/images/users/avatar-1.jpg';
+          $('#scanAvatar').attr('src', _avatarSrc);
+          $('#labelPengganti').hide();
+          $('#infoBackup').hide();
 
-          // For backup category: check if already checked in today
-          if (kategoriAbsen === 'backup') {
-            // Check existing attendance today
-            $.getJSON(BASE_URL + 'Back_Absen/api_check_absensi_today/' + currentKaryawanId)
-              .done(function(res) {
-                if (res.status === 'success' && res.count > 0) {
-                  // Filter records for backup category only
-                  const backupRecords = res.data.filter(function(record) {
-                    return record.kategori_absen === 'backup';
-                  });
+          // ── Hybrid Smart Detection ────────────────────────
+          $.getJSON(BASE_URL + 'Back_Absen/api_check_absensi_today/' + currentKaryawanId)
+            .done(function(res) {
+              var unchecked = ((res.status === 'success' && res.data) ? res.data : [])
+                .filter(function(r) {
+                  return !r.jam_scan_pulang;
+                });
 
-                  // If there's an active backup check-in (not checked out yet)
-                  if (backupRecords.length > 0) {
-                    const todayRecord = backupRecords[0];
+              if (unchecked.length === 0) {
+                // No active session → show check-in category picker
+                _showCheckinPicker();
+              } else if (unchecked.length === 1) {
+                // Exactly 1 active → auto checkout
+                showCheckoutConfirmation(unchecked[0].kategori_absen, unchecked[0].jam_scan_masuk);
+              } else {
+                // 2+ active sessions → let user choose
+                _showMultiSessionCheckout(unchecked);
+              }
+            })
+            .fail(function() {
+              // Fallback → show check-in picker
+              _showCheckinPicker();
+            });
 
-                    if (!todayRecord.jam_scan_pulang) {
-                      showCheckoutConfirmation('backup');
-                      return;
-                    }
-                  }
-                }
-
-                // No check-in today -> show confirmation popup
-                showCheckinConfirmation();
-              })
-              .fail(function() {
-                showCheckinConfirmation();
-              });
-          } else if (kategoriAbsen === 'lembur') {
-            // For overtime category: check if already checked in today
-            $.getJSON(BASE_URL + 'Back_Absen/api_check_absensi_today/' + currentKaryawanId)
-              .done(function(res) {
-                if (res.status === 'success' && res.count > 0) {
-                  // Filter records for lembur category only
-                  const lemburRecords = res.data.filter(function(record) {
-                    return record.kategori_absen === 'lembur';
-                  });
-
-                  // If there's an active overtime check-in (not checked out yet)
-                  if (lemburRecords.length > 0) {
-                    const todayRecord = lemburRecords[0];
-
-                    if (!todayRecord.jam_scan_pulang) {
-                      showCheckoutConfirmation('lembur');
-                      return;
-                    }
-                  }
-                }
-
-                // No check-in today -> show confirmation popup
-                showCheckinConfirmation();
-              })
-              .fail(function() {
-                showCheckinConfirmation();
-              });
-          } else {
-            showCheckinConfirmation();
-          }
         } else {
           Swal.fire('Error', 'Data karyawan tidak lengkap', 'error');
           setTimeout(() => startScanner(), 2000);
@@ -1756,6 +1737,95 @@
         console.error('AJAX Error:', xhr, status, error);
         Swal.fire('Error', 'Gagal mengambil data karyawan: ' + error, 'error');
         setTimeout(() => startScanner(), 2000);
+      }
+    });
+  }
+
+  /** Show hasilScan with category picker (check-in mode) */
+  function _showCheckinPicker() {
+    // Reset category selection so user must explicitly choose
+    kategoriAbsen = null;
+    ['btnKatRegular', 'btnKatBackup', 'btnKatLembur'].forEach(function(id) {
+      var b = document.getElementById(id);
+      if (b) b.classList.remove('active');
+    });
+    var inlineBackup = document.getElementById('inlineFormBackup');
+    var inlineLembur = document.getElementById('inlineFormLembur');
+    var confirmSection = document.getElementById('scanConfirmSection');
+    var precheckBadge = document.getElementById('precheckBadge');
+    if (inlineBackup) inlineBackup.style.display = 'none';
+    if (inlineLembur) inlineLembur.style.display = 'none';
+    if (confirmSection) confirmSection.style.display = 'none';
+    if (precheckBadge) {
+      precheckBadge.innerHTML = '';
+      precheckBadge.style.display = 'none';
+    }
+    $('#scanKategoriPicker').show();
+    $('#hasilScan').addClass('show');
+    // Scroll bottom sheet to top so card is visible
+    var sheet = document.getElementById('bottomSheet');
+    if (sheet) sheet.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
+  }
+
+  /** Show session selection popup when 2+ active sessions exist */
+  function _showMultiSessionCheckout(sessions) {
+    var _kd = currentKaryawanData || {};
+    var _nama = _kd.nama || _kd.nama_karyawan || '-';
+    var _jabatan = _kd.jabatan || _kd.jabatan_nama || '';
+    var _avatarUrl = (_kd.avatar && _kd.avatar !== '-') ?
+      BASE_URL + 'uploads/avatar/' + _kd.avatar :
+      BASE_URL + 'assets_back/images/users/avatar-1.jpg';
+
+    var btnsHtml = '';
+    sessions.forEach(function(r) {
+      var katLabel = r.kategori_absen === 'normal' ? 'Regular' :
+        r.kategori_absen === 'backup' ? 'Backup' :
+        r.kategori_absen === 'lembur' ? 'Overtime' : r.kategori_absen;
+      var jamMasuk = r.jam_scan_masuk ? r.jam_scan_masuk.substring(11, 16) : '-';
+      var bg = r.kategori_absen === 'normal' ? '#dcfce7' :
+        r.kategori_absen === 'backup' ? '#fef9c3' : '#dbeafe';
+      var txt = r.kategori_absen === 'normal' ? '#15803d' :
+        r.kategori_absen === 'backup' ? '#92400e' : '#1d4ed8';
+      btnsHtml +=
+        '<button class="swal-session-btn" data-kat="' + r.kategori_absen + '" ' +
+        'style="padding:10px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:700;' +
+        'background:' + bg + ';color:' + txt + ';width:100%;">' +
+        katLabel + ' &mdash; Masuk ' + jamMasuk + '</button>';
+    });
+
+    Swal.fire({
+      html: '<div style="display:flex;flex-direction:column;align-items:center;padding:4px 0 0;">' +
+        '<img src="' + _avatarUrl + '" onerror="this.src=\'' + BASE_URL + 'assets_back/images/users/avatar-1.jpg\'" ' +
+        'style="width:72px;height:72px;object-fit:cover;border-radius:50%;border:3px solid #e5e7eb;margin-bottom:8px;">' +
+        '<div style="font-size:17px;font-weight:700;color:#1f2937;margin-bottom:2px;">' + _nama + '</div>' +
+        '<div style="font-size:12px;color:#6b7280;margin-bottom:14px;">' + _jabatan + '</div>' +
+        '<div style="font-size:12px;color:#374151;font-weight:600;margin-bottom:8px;">Ada beberapa sesi aktif. Checkout yang mana?</div>' +
+        '<div style="display:flex;flex-direction:column;gap:8px;width:100%;">' + btnsHtml + '</div>' +
+        '</div>',
+      showConfirmButton: false,
+      showCancelButton: true,
+      cancelButtonText: 'Batal',
+      padding: '20px 16px 24px',
+      width: '340px',
+      background: '#fff',
+      didOpen: function() {
+        document.querySelectorAll('.swal-session-btn').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            var kat = this.getAttribute('data-kat');
+            Swal.close();
+            processCheckout(kat);
+          });
+        });
+      }
+    }).then(function(result) {
+      if (result.isDismissed) {
+        currentKaryawanId = null;
+        currentKaryawanData = null;
+        $('#hasilScan').removeClass('show');
+        startScanner();
       }
     });
   }
@@ -1817,7 +1887,7 @@
             // If they already scanned masuk but belum pulang for this kategori -> show checkout confirmation
             if (!todayRecord.jam_scan_pulang) {
               $('#btnProses').prop('disabled', false).html('<i class="bx bx-check-circle"></i> Check-In');
-              showCheckoutConfirmation(kategoriToCheck);
+              showCheckoutConfirmation(kategoriToCheck, todayRecord.jam_scan_masuk);
               return; // done
             }
 
@@ -1884,18 +1954,39 @@
                   BASE_URL + 'assets_back/images/users/avatar-1.jpg';
                 var _nama2 = _kd.nama || _kd.nama_karyawan || '-';
                 var _jabatan2 = _kd.jabatan || _kd.jabatan_nama || '-';
-                var _jamSekarang2 = new Date().toLocaleTimeString('id-ID', {
+                var _nowInline = new Date();
+                var _jamSekarang2 = _nowInline.toLocaleTimeString('id-ID', {
                   hour: '2-digit',
                   minute: '2-digit'
                 });
 
+                // Kategori label
+                var _katLabelInline = kategoriLama === 'normal' ? 'REGULAR' :
+                  kategoriLama === 'backup' ? 'BACKUP' :
+                  kategoriLama === 'lembur' ? 'OVERTIME' : (kategoriLama || '').toUpperCase();
+
+                // Durasi kerja
+                var durasiHtmlInline = '';
+                if (response.jam_masuk_lama) {
+                  var _masukInline = new Date(response.jam_masuk_lama);
+                  var diffMsInline = _nowInline - _masukInline;
+                  if (diffMsInline > 0) {
+                    var diffMinInline = Math.floor(diffMsInline / 60000);
+                    var jamKerjaInline = Math.floor(diffMinInline / 60);
+                    var menitKerjaInline = diffMinInline % 60;
+                    var durasiTextInline = (jamKerjaInline > 0 ? jamKerjaInline + ' JAM ' : '') + menitKerjaInline + ' MENIT';
+                    durasiHtmlInline = '<div style="font-size:11px;font-weight:700;letter-spacing:.5px;margin-top:7px;opacity:.9;">TOTAL JAM KERJA : ' + durasiTextInline + '</div>';
+                  }
+                }
+
                 var badgeHtml2 =
-                  '<div style="background:#0891b2;color:#fff;border-radius:8px 8px 0 0;padding:14px 12px 10px;text-align:center;">' +
-                  '<div style="font-size:17px;font-weight:800;letter-spacing:1px;">ABSEN PULANG</div>' +
+                  '<div style="background:#0891b2;color:#fff;border-radius:8px 8px 0 0;padding:12px 12px 10px;text-align:center;">' +
+                  '<div style="font-size:15px;font-weight:800;letter-spacing:1px;">CHECK-OUT &nbsp;&bull;&nbsp; ' + _katLabelInline + '</div>' +
                   '</div>' +
                   '<div style="background:#0e7490;color:#fff;border-radius:0 0 8px 8px;padding:8px 12px 14px;text-align:center;">' +
                   '<div style="font-size:10px;font-weight:700;opacity:.85;letter-spacing:1px;">JAM PULANG</div>' +
                   '<div style="font-size:22px;font-weight:800;letter-spacing:2px;">' + _jamSekarang2 + '</div>' +
+                  durasiHtmlInline +
                   '</div>';
 
                 var cardHtml2 =
@@ -2057,23 +2148,28 @@
   function resetForm() {
     currentKaryawanId = null;
     currentKaryawanData = null;
-    kategoriAbsen = 'regular';
+    kategoriAbsen = null;
     backupData = {
       karyawanYangDiganti: null,
       namaYangDiganti: null
     };
 
     $('#hasilScan').removeClass('show');
-    $('.btn-kategori').removeClass('active');
-    $('#btnRegular').addClass('active');
 
-    $('#formPilihBackup').hide();
-    $('#formKeteranganLembur').hide();
+    // Reset category picker
+    ['btnKatRegular', 'btnKatBackup', 'btnKatLembur'].forEach(function(id) {
+      var b = document.getElementById(id);
+      if (b) b.classList.remove('active');
+    });
+    $('#inlineFormBackup').hide();
+    $('#inlineFormLembur').hide();
+    $('#scanConfirmSection').hide();
+    $('#scanKategoriPicker').show();
 
     $('#selectBackupKaryawan').val('');
     $('#txtKeteranganLembur').val('');
 
-    $('#btnProses').prop('disabled', false).html('<i class="bx bx-check-circle"></i> Check-In');
+    $('#btnProses').prop('disabled', false).html('<i class="bx bx-check-circle"></i> Konfirmasi Check-In');
   }
 
   /**
@@ -2331,16 +2427,16 @@
 
             // Initialize new Select2
             select.select2({
-              theme: 'bootstrap-5',
               width: '100%',
               placeholder: '-- Pilih Karyawan Pengganti (Opsional) --',
               allowClear: true,
+              dropdownParent: $('#formCuti'),
               language: {
                 noResults: function() {
-                  return '🔍 Tidak ditemukan';
+                  return 'Tidak ditemukan';
                 },
                 searching: function() {
-                  return '🔍 Mencari...';
+                  return 'Mencari...';
                 }
               }
             });

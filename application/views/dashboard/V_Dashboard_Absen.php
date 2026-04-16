@@ -141,40 +141,41 @@
       padding: 1rem 1.1rem .8rem;
     }
 
+    /* Chart card fills full card height */
+    .chart-card-wrap {
+      min-height: 0;
+    }
+
+    .chart-card-wrap .card-body {
+      padding: 12px;
+    }
+
     .chart-container {
       position: relative;
       width: 100%;
-      height: 300px !important;
-      max-height: 300px;
+      height: 420px;
       overflow: hidden;
     }
 
     .chart-container canvas {
       display: block !important;
-      max-height: 300px !important;
     }
 
     @media(max-width:991.98px) {
-
-      .chart-container,
-      .chart-container canvas {
-        height: 240px !important;
-        max-height: 240px !important;
+      .chart-container {
+        height: 300px;
       }
     }
 
     @media(max-width:575.98px) {
-
-      .chart-container,
-      .chart-container canvas {
-        height: 200px !important;
-        max-height: 200px !important;
+      .chart-container {
+        height: 220px;
       }
     }
 
     /* ─── Absen detail list ───────────────────────────────── */
     .absen-list {
-      max-height: 265px;
+      max-height: 340px;
       overflow-y: auto;
       overflow-x: hidden;
     }
@@ -207,7 +208,7 @@
     }
 
     .late-table-wrap {
-      max-height: 330px;
+      max-height: 420px;
       overflow-y: auto;
       scrollbar-width: thin;
       scrollbar-color: #dee2e6 transparent;
@@ -339,7 +340,7 @@
     }
 
     #cuti_summary_table .cuti-scroll-wrap {
-      max-height: 395px;
+      max-height: 420px;
       overflow-y: auto;
       position: relative;
       scrollbar-width: thin;
@@ -546,7 +547,7 @@
                     <div class="stat-icon-box"><i class="bx bx-trending-up"></i></div>
                   </div>
                   <div class="stat-divider"></div>
-                  <div class="stat-pill" id="hadir_sub"><i class="bx bx-group me-1"></i>dari 0 karyawan</div>
+                  <div class="stat-pill" id="kehadiran_sub"><i class="bx bx-group me-1"></i>dari 0 karyawan</div>
                 </div>
               </div>
             </div>
@@ -565,7 +566,6 @@
                   <div class="stat-divider"></div>
                   <div class="d-flex gap-1 flex-wrap mt-1">
                     <span class="stat-pill p-0 px-1" style="font-size:10px;"><span id="stat_late_low">0</span> ringan</span>
-                    <span class="stat-pill p-0 px-1" style="font-size:10px;"><span id="stat_late_mid">0</span> sedang</span>
                     <span class="stat-pill p-0 px-1" style="font-size:10px;"><span id="stat_late_high">0</span> berat</span>
                   </div>
                 </div>
@@ -580,7 +580,7 @@
 
             <!-- Chart -->
             <div class="col-xl-8 col-12">
-              <div class="db-card card h-100">
+              <div class="db-card chart-card-wrap card h-100">
                 <div class="db-card-header text-white" style="background:linear-gradient(140deg,#667eea,#764ba2);">
                   <h6 class="text-white"><i class="bx bx-bar-chart-alt-2 me-2"></i> Grafik Kehadiran 7 Hari Terakhir</h6>
                   <small class="text-white" style="font-size:10.5px;opacity:.75;">Update otomatis setiap menit</small>
@@ -597,17 +597,26 @@
             <div class="col-xl-4 col-12">
               <div class="db-card card h-100">
                 <div class="db-card-header text-white" style="background:linear-gradient(140deg,#11998e,#38ef7d);">
-                  <h6 class="text-white"><i class="bx bx-list-ul me-2"></i> Detail Absen Hari Ini</h6>
-                  <div class="d-flex align-items-center gap-2">
+                  <div>
+                    <h6 class="text-white mb-0"><i class="bx bx-list-ul me-2"></i> Detail Absen Hari Ini</h6>
                     <small id="last_updated" class="text-white" style="font-size:10.5px;opacity:.75;">—</small>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
                     <button class="btn btn-icon-sm btn-light" id="btn_refresh" title="Refresh"><i class="bx bx-refresh"></i></button>
                     <button class="btn btn-sm btn-light py-0 px-2" id="btn_toggle_rows" style="font-size:11px;">Tampilkan Semua</button>
                   </div>
                 </div>
                 <div class="card-body px-3 pt-2 pb-2">
-                  <div class="d-flex align-items-center justify-content-between mb-2">
-                    <small class="text-muted fw-semibold" id="rows_count">0 entri</small>
-                  </div>
+                  <!-- Summary pills -->
+                  <!-- <div class="d-flex align-items-center gap-2 flex-wrap mb-2 mt-1">
+                    <span class="badge rounded-pill" id="pill_total" style="background:#e9ecef;color:#374151;font-size:11.5px;font-weight:700;">Total: 0</span>
+                    <span class="badge rounded-pill" id="pill_hadir" style="background:#d1fae5;color:#065f46;font-size:11.5px;font-weight:700;">HADIR: 0</span>
+                    <span class="badge rounded-pill" id="pill_telat" style="background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:700;">Telat: 0</span>
+                  </div> -->
+                  <!-- Search -->
+                  <!-- <div class="mb-2">
+                    <input type="text" id="absen_search" class="form-control form-control-sm" placeholder="&#x1F50D; Cari nama karyawan..." style="font-size:12px;border-radius:8px;">
+                  </div> -->
                   <div id="absen_loader" class="text-center my-3" style="display:none;">
                     <div class="spinner-border spinner-border-sm text-success" role="status"></div>
                     <div class="mt-1 text-muted" style="font-size:12px;">Memuat data...</div>
@@ -619,39 +628,8 @@
 
           </div>
 
-          <!-- ── Section: Belum Absen ────────────────────────── -->
-          <div class="section-label mt-3 mb-1"><i class="bx bx-user-x me-1"></i> Karyawan Belum Absen Hari Ini</div>
-          <div class="row g-3 mb-3">
-            <div class="col-12">
-              <div class="db-card card">
-                <div class="db-card-header" style="background:linear-gradient(135deg,#434343 0%,#000000 100%);">
-                  <div class="d-flex align-items-center gap-2">
-                    <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                      <i class="bx bx-user-x text-white" style="font-size:18px;"></i>
-                    </div>
-                    <div>
-                      <h6 class="text-white mb-0" style="font-size:13px;font-weight:700;">Karyawan Belum Absen Hari Ini</h6>
-                      <div style="font-size:11px;color:rgba(255,255,255,.6);">Daftar karyawan yang belum scan masuk</div>
-                    </div>
-                  </div>
-                  <div class="d-flex align-items-center gap-2">
-                    <span id="belum_absen_count" class="d-inline-flex align-items-center gap-1 px-3 py-1" style="background:rgba(255,255,255,.15);border-radius:20px;font-size:12px;font-weight:700;color:#fff;">0 orang</span>
-                    <button class="btn btn-icon-sm" id="btn_belum_absen_refresh" title="Refresh" style="background:rgba(255,255,255,.15);color:#fff;border:none;"><i class="bx bx-refresh"></i></button>
-                  </div>
-                </div>
-                <div class="card-body px-3 pt-2 pb-2">
-                  <div id="belum_absen_loader" class="text-center my-3" style="display:none;">
-                    <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
-                    <div class="mt-1 text-muted" style="font-size:12px;">Memuat...</div>
-                  </div>
-                  <div id="belum_absen_table" style="max-height:320px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#dee2e6 transparent;">Tidak ada data</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- ── Section: Analitik & Cuti ────────────────────── -->
-          <div class="section-label mt-3 mb-1"><i class="bx bx-bar-chart-alt-2 me-1"></i> Analitik &amp; Hak Cuti</div>
+          <!-- ── Section: Analitik, Cuti & Belum Absen ─────────── -->
+          <div class="section-label mt-3 mb-1"><i class="bx bx-bar-chart-alt-2 me-1"></i> Analitik, Hak Cuti &amp; Belum Absen</div>
           <div class="row g-3">
 
             <!-- Daftar Terlambat -->
@@ -675,9 +653,8 @@
                 <div class="card-body px-3 pt-2 pb-2">
                   <div class="d-flex align-items-center gap-2 flex-wrap mb-2 pt-1">
                     <small class="text-muted fw-semibold" id="late_count_info" style="font-size:11.5px;">0 karyawan terlambat</small>
-                    <span class="badge badge-late-low">1&ndash;14 mnt</span>
-                    <span class="badge badge-late-mid">15&ndash;29 mnt</span>
-                    <span class="badge badge-late-high">&ge;30 mnt</span>
+                    <span class="badge badge-late-low">Ringan &lt;30 mnt</span>
+                    <span class="badge badge-late-high">Berat &ge;30 mnt</span>
                   </div>
                   <div id="late_loader" class="text-center my-3" style="display:none;">
                     <div class="spinner-border spinner-border-sm text-danger" role="status"></div>
@@ -689,7 +666,7 @@
             </div>
 
             <!-- Ringkasan Hak Cuti Karyawan -->
-            <div class="col-xl-8 col-12">
+            <div class="col-xl-5 col-12">
               <div class="db-card cuti-card card h-100">
                 <div class="db-card-header" style="background:linear-gradient(135deg,#4776e6 0%,#8e54e9 100%);">
                   <div class="d-flex align-items-center gap-2">
@@ -719,10 +696,41 @@
               </div>
             </div>
 
+            <!-- Karyawan Belum Absen -->
+            <div class="col-xl-3 col-12">
+              <div class="db-card card h-100">
+                <div class="db-card-header" style="background:linear-gradient(135deg,#434343 0%,#000000 100%);">
+                  <div class="d-flex align-items-center gap-2">
+                    <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                      <i class="bx bx-user-x text-white" style="font-size:18px;"></i>
+                    </div>
+                    <div>
+                      <div class="d-flex align-items-center gap-2">
+                        <h6 class="text-white mb-0" style="font-size:13px;font-weight:700;">Karyawan Belum Absen Hari Ini</h6>
+                        <span id="belum_absen_count" class="d-inline-flex align-items-center px-2 py-0" style="background:rgba(255,255,255,.2);border-radius:20px;font-size:11.5px;font-weight:700;color:#fff;">0 orang</span>
+                      </div>
+                      <div style="font-size:11px;color:rgba(255,255,255,.6);">Daftar karyawan yang belum scan masuk</div>
+                    </div>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-icon-sm" id="btn_belum_absen_refresh" title="Refresh" style="background:rgba(255,255,255,.15);color:#fff;border:none;"><i class="bx bx-refresh"></i></button>
+                  </div>
+                </div>
+                <div class="card-body px-3 pt-2 pb-2">
+                  <div id="belum_absen_loader" class="text-center my-3" style="display:none;">
+                    <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
+                    <div class="mt-1 text-muted" style="font-size:12px;">Memuat...</div>
+                  </div>
+                  <div id="belum_absen_table" style="max-height:420px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#dee2e6 transparent;">Tidak ada data</div>
+                </div>
+              </div>
+            </div>
+
           </div>
         </div>
       </div>
     </div>
+    <div style="height:40px;"></div>
 
     <?php $this->load->view('back_partial/footer'); ?>
   </div>

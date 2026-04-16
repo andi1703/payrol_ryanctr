@@ -165,166 +165,379 @@ class Back_Laporan_Absen extends CI_Controller
 
   /**
    * Export Laporan ke Excel
-   * Format: HTML Table (compatible dengan Excel)
+   * Format: Pivot table – satu baris per karyawan, kolom per tanggal (REGULAR/BACKUP/OT)
+   * Sesuai format Image 1: jam masuk berwarna merah bila TELAT
    */
   public function export_laporan()
   {
     try {
-      $filter_type = $this->input->get('filter_type');
-      $filters = [];
+      $filter_type   = $this->input->get('filter_type');
+      $karyawan_id   = $this->input->get('karyawan_id');
+      $jabatan_id    = $this->input->get('jabatan_id');
+      $filters       = [];
+      $tanggal_mulai = '';
+      $tanggal_selesai = '';
 
-      // Parse filters (sama seperti get_laporan_absensi)
+      // ── Parse date filters ───────────────────────────────
       if ($filter_type === 'harian') {
-        $tanggal = $this->input->get('tanggal');
+        $tanggal           = $this->input->get('tanggal') ?: date('Y-m-d');
         $filters['tanggal'] = $tanggal;
-        $filename = 'Laporan_Absensi_' . $tanggal . '.xls';
-      } elseif ($filter_type === 'periode') {
-        $tanggal_mulai = $this->input->get('tanggal_mulai');
-        $tanggal_selesai = $this->input->get('tanggal_selesai');
-        $filters['tanggal_mulai'] = $tanggal_mulai;
-        $filters['tanggal_selesai'] = $tanggal_selesai;
-        $filename = 'Laporan_Absensi_' . $tanggal_mulai . '_sd_' . $tanggal_selesai . '.xls';
+        $tanggal_mulai     = $tanggal;
+        $tanggal_selesai   = $tanggal;
+        $filename          = 'Laporan_Absensi_' . $tanggal . '.xlsx';
       } elseif ($filter_type === 'bulanan') {
-        $bulan = $this->input->get('bulan');
-        $tahun = $this->input->get('tahun');
-        $filters['tanggal_mulai'] = $tahun . '-' . $bulan . '-01';
-        $filters['tanggal_selesai'] = date('Y-m-t', strtotime($filters['tanggal_mulai']));
-        $filename = 'Laporan_Absensi_' . $tahun . '_' . $bulan . '.xls';
+        $bulan             = $this->input->get('bulan') ?: date('m');
+        $tahun             = $this->input->get('tahun') ?: date('Y');
+        $tanggal_mulai     = $tahun . '-' . $bulan . '-01';
+        $tanggal_selesai   = date('Y-m-t', strtotime($tanggal_mulai));
+        $filters['tanggal_mulai']   = $tanggal_mulai;
+        $filters['tanggal_selesai'] = $tanggal_selesai;
+        $filename = 'Laporan_Absensi_' . $tahun . '_' . $bulan . '.xlsx';
+      } else {
+        // periode (default)
+        $tanggal_mulai   = $this->input->get('tanggal_mulai')   ?: date('Y-m-01');
+        $tanggal_selesai = $this->input->get('tanggal_selesai') ?: date('Y-m-d');
+        $filters['tanggal_mulai']   = $tanggal_mulai;
+        $filters['tanggal_selesai'] = $tanggal_selesai;
+        $filename = 'Laporan_Absensi_' . $tanggal_mulai . '_sd_' . $tanggal_selesai . '.xlsx';
       }
 
-      // Get data
-      $data = $this->M_Absen->get_absensi($filters);
+      // ── Parse jabatan / karyawan filters ────────────────
+      if ($karyawan_id) {
+        $filters['karyawan_id'] = $karyawan_id;
+      }
+      if ($jabatan_id) {
+        $this->load->model('M_Jabatan');
+        $ids = array_filter(array_map('trim', explode(',', $jabatan_id)));
+        if (count($ids) === 1) {
+          $jab = $this->M_Jabatan->get_by_id($ids[0]);
+          if ($jab && isset($jab['jabatan'])) {
+            $filters['jabatan_nama'] = $jab['jabatan'];
+          }
+        } else {
+          $jabatan_names = [];
+          foreach ($ids as $id) {
+            $jab = $this->M_Jabatan->get_by_id($id);
+            if ($jab && isset($jab['jabatan'])) {
+              $jabatan_names[] = $jab['jabatan'];
+            }
+          }
+          if (!empty($jabatan_names)) {
+            $filters['jabatan_nama_list'] = $jabatan_names;
+          }
+        }
+      }
 
-      // ===== INTEGRASI DATA CUTI (sama seperti di get_laporan_absensi) =====
+      // ── Fetch & merge data ───────────────────────────────
+      $data      = $this->M_Absen->get_absensi($filters);
       $cuti_data = $this->M_Cuti->get_approved_cuti_for_attendance($filters);
 
-      // Merge data
-      $merged_data = $data;
       $attendance_index = [];
-      foreach ($data as $record) {
-        $key = $record['karyawan_id'] . '_' . $record['tanggal'];
-        $attendance_index[$key] = true;
+      foreach ($data as $rec) {
+        $attendance_index[$rec['karyawan_id'] . '_' . $rec['tanggal']] = true;
       }
-
-      foreach ($cuti_data as $cuti_record) {
-        $key = $cuti_record['karyawan_id'] . '_' . $cuti_record['tanggal'];
-        if (!isset($attendance_index[$key])) {
-          $merged_data[] = $cuti_record;
+      foreach ($cuti_data as $rec) {
+        if (!isset($attendance_index[$rec['karyawan_id'] . '_' . $rec['tanggal']])) {
+          $data[] = $rec;
         }
       }
 
-      // Sort by date and name
-      usort($merged_data, function ($a, $b) {
-        $date_compare = strcmp($a['tanggal'], $b['tanggal']); // ASC for export
-        if ($date_compare !== 0) {
-          return $date_compare;
+      // ── Generate full date range ─────────────────────────
+      $dates   = [];
+      $cursor  = strtotime($tanggal_mulai);
+      $end_ts  = strtotime($tanggal_selesai);
+      while ($cursor <= $end_ts) {
+        $dates[] = date('Y-m-d', $cursor);
+        $cursor  = strtotime('+1 day', $cursor);
+      }
+
+      // ── Group data by employee → date → kategori ────────
+      $grouped = [];
+      foreach ($data as $row) {
+        $key = $row['karyawan_id'] ?? $row['nama_karyawan'];
+        if (!isset($grouped[$key])) {
+          $grouped[$key] = [
+            'karyawan_id'     => $row['karyawan_id'],
+            'nik'             => $row['nik'] ?? '-',
+            'nama'            => $row['nama_karyawan'] ?? '-',
+            'jabatan'         => $row['nama_jabatan'] ?? '-',
+            'status_karyawan' => $row['status_karyawan'] ?? 'Y',
+            'records'         => [],
+          ];
         }
-        return strcmp($a['nama_karyawan'], $b['nama_karyawan']);
+
+        $tgl = $row['tanggal'] ?? null;
+        if ($tgl) {
+          if (!isset($grouped[$key]['records'][$tgl])) {
+            $grouped[$key]['records'][$tgl] = ['regular' => null, 'backup' => null, 'ot' => null];
+          }
+          $kat = strtolower($row['kategori_absen'] ?? 'normal');
+          if ($kat === 'backup') {
+            $grouped[$key]['records'][$tgl]['backup'] = $row;
+          } elseif ($kat === 'lembur' || $kat === 'overtime') {
+            $grouped[$key]['records'][$tgl]['ot'] = $row;
+          } else {
+            $grouped[$key]['records'][$tgl]['regular'] = $row;
+          }
+        }
+      }
+
+      // Sort by employee name
+      uasort($grouped, function ($a, $b) {
+        return strcmp($a['nama'], $b['nama']);
       });
 
-      // Use merged data for export
-      $data = $merged_data;
+      // ── Build Spreadsheet ────────────────────────────────
+      require_once APPPATH . '../vendor/autoload.php';
 
-      // Generate Excel using HTML table
-      header("Content-Type: application/vnd.ms-excel");
-      header("Content-Disposition: attachment; filename=\"$filename\"");
-      header("Pragma: no-cache");
-      header("Expires: 0");
+      $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+      $sheet       = $spreadsheet->getActiveSheet();
+      $sheet->setTitle('Laporan Absensi');
 
-      echo '<html>';
-      echo '<head>';
-      echo '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />';
-      echo '<style>';
-      echo 'table { border-collapse: collapse; width: 100%; }';
-      echo 'th, td { border: 1px solid black; padding: 8px; text-align: left; }';
-      echo 'th { background-color: #4472C4; color: white; font-weight: bold; }';
-      echo '</style>';
-      echo '</head>';
-      echo '<body>';
+      $Fill       = \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID;
+      $HCenter    = \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER;
+      $VCenter    = \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER;
+      $HLeft      = \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT;
+      $Border     = \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN;
+      $Coord      = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::class;
 
-      echo '<h2>LAPORAN ABSENSI KARYAWAN</h2>';
-      echo '<h3>Ryan Catering</h3>';
-      echo '<p><strong>Periode:</strong> ';
-      if ($filter_type === 'harian') {
-        echo date('d F Y', strtotime($filters['tanggal']));
-      } else {
-        echo date('d F Y', strtotime($filters['tanggal_mulai'])) . ' s/d ' . date('d F Y', strtotime($filters['tanggal_selesai']));
+      // Column layout: 1=No, 2=Nama, 3=Jabatan, then 3 cols per date, then 4 summary cols
+      $dateCount    = count($dates);
+      $dateStartCol = 4;
+      $summaryCol   = $dateStartCol + ($dateCount * 3);  // first of REGULAR/TELAT/BACKUP/OT
+      $lastCol      = $summaryCol + 3;
+      $lastColLtr   = $Coord::stringFromColumnIndex($lastCol);
+
+      // Row positions
+      $hRow1       = 5;  // date group headers + TOTAL
+      $hRow2       = 6;  // REGULAR/BACKUP/OT + summary sub-headers
+      $dataStartRow = 7;
+
+      // ── Info block (rows 1-3) ────────────────────────────
+      $firstDate  = new DateTime($tanggal_mulai);
+      $weekNum    = (int) ceil((int) $firstDate->format('j') / 7);
+      $periodText = date('d/m/Y', strtotime($tanggal_mulai))
+        . ' - '
+        . date('d/m/Y', strtotime($tanggal_selesai));
+
+      $sheet->setCellValue('A1', 'LAPORAN ABSEN KARYAWAN PT RYAN CATERING');
+      $sheet->mergeCells('A1:' . $lastColLtr . '1');
+      $sheet->getStyle('A1')->applyFromArray([
+        'font'      => ['bold' => true, 'size' => 13],
+        'alignment' => ['horizontal' => $HCenter],
+      ]);
+
+      $sheet->setCellValue('A2', 'WEEK');
+      $sheet->setCellValue('B2', $weekNum);
+      $sheet->getStyle('A2')->getFont()->setBold(true);
+      $sheet->getStyle('B2')->getFont()
+        ->setBold(true)
+        ->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF0070C0'));
+
+      $sheet->setCellValue('A3', 'PERIODE TANGGAL');
+      $sheet->setCellValue('B3', $periodText);
+      $sheet->getStyle('A3')->getFont()->setBold(true);
+      $sheet->getStyle('B3')->getFont()
+        ->setBold(true)
+        ->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF0070C0'));
+
+      // ── Header row 1 ─────────────────────────────────────
+      // Fixed columns (merge 2 rows)
+      $sheet->setCellValueByColumnAndRow(1, $hRow1, 'No');
+      $sheet->mergeCellsByColumnAndRow(1, $hRow1, 1, $hRow2);
+
+      $sheet->setCellValueByColumnAndRow(2, $hRow1, 'Nama Karyawan');
+      $sheet->mergeCellsByColumnAndRow(2, $hRow1, 2, $hRow2);
+
+      $sheet->setCellValueByColumnAndRow(3, $hRow1, 'Jabatan');
+      $sheet->mergeCellsByColumnAndRow(3, $hRow1, 3, $hRow2);
+
+      // Day names in Indonesian
+      $dayNamesId = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+      foreach ($dates as $idx => $date) {
+        $col         = $dateStartCol + ($idx * 3);
+        $dow         = (int) date('w', strtotime($date));
+        $dayName     = $dayNamesId[$dow];
+        $dateFmt     = date('d/m/Y', strtotime($date));
+        $isWeekend   = ($dow === 0 || $dow === 6);
+
+        $sheet->setCellValueByColumnAndRow($col, $hRow1, $dayName . ', ' . $dateFmt);
+        $sheet->mergeCellsByColumnAndRow($col, $hRow1, $col + 2, $hRow1);
+
+        // Sub-headers row 2
+        $sheet->setCellValueByColumnAndRow($col,     $hRow2, 'REGULAR');
+        $sheet->setCellValueByColumnAndRow($col + 1, $hRow2, 'BACKUP');
+        $sheet->setCellValueByColumnAndRow($col + 2, $hRow2, 'OT');
+
+        // Weekend date header: light pink; workday: light blue
+        $dateBg = $isWeekend ? 'FFB3BA' : 'A8C5DD';
+        $sheet->getStyleByColumnAndRow($col, $hRow1)->getFill()
+          ->setFillType($Fill)->getStartColor()->setRGB($dateBg);
+        $sheet->getStyleByColumnAndRow($col + 1, $hRow1)->getFill()
+          ->setFillType($Fill)->getStartColor()->setRGB($dateBg);
+        $sheet->getStyleByColumnAndRow($col + 2, $hRow1)->getFill()
+          ->setFillType($Fill)->getStartColor()->setRGB($dateBg);
+
+        // Sub-header colours
+        $sheet->getStyleByColumnAndRow($col,     $hRow2)->getFill()->setFillType($Fill)->getStartColor()->setRGB('D9EAD3');
+        $sheet->getStyleByColumnAndRow($col + 1, $hRow2)->getFill()->setFillType($Fill)->getStartColor()->setRGB('FFF2CC');
+        $sheet->getStyleByColumnAndRow($col + 2, $hRow2)->getFill()->setFillType($Fill)->getStartColor()->setRGB('D0E4F5');
       }
-      echo '</p>';
-      echo '<p><strong>Dicetak:</strong> ' . date('d F Y H:i:s') . '</p>';
-      echo '<br>';
 
-      echo '<table>';
-      echo '<thead>';
-      echo '<tr>';
-      echo '<th>No</th>';
-      echo '<th>NIP</th>';
-      echo '<th>Nama Karyawan</th>';
-      echo '<th>Jabatan</th>';
-      echo '<th>Tanggal</th>';
-      echo '<th>Shift</th>';
-      echo '<th>Jam Masuk</th>';
-      echo '<th>Jam Pulang</th>';
-      echo '<th>Durasi Kerja (menit)</th>';
-      echo '<th>Telat (menit)</th>';
-      echo '<th>Status</th>';
-      echo '<th>Keterangan</th>';
-      echo '</tr>';
-      echo '</thead>';
-      echo '<tbody>';
+      // TOTAL group header
+      $sheet->setCellValueByColumnAndRow($summaryCol, $hRow1, 'TOTAL');
+      $sheet->mergeCellsByColumnAndRow($summaryCol, $hRow1, $lastCol, $hRow1);
 
-      if (!empty($data)) {
-        $no = 1;
-        foreach ($data as $row) {
-          echo '<tr>';
-          echo '<td>' . $no++ . '</td>';
-          echo '<td>' . ($row['nik'] ?? '-') . '</td>';
-          echo '<td>' . ($row['nama_karyawan'] ?? '-') . '</td>';
-          echo '<td>' . ($row['nama_jabatan'] ?? '-') . '</td>';
-          echo '<td>' . ($row['tanggal'] ?? '-') . '</td>';
-          echo '<td>' . (isset($row['shift']) ? strtoupper($row['shift']) : '-') . '</td>';
-          echo '<td>' . $this->format_time_display($row['jam_scan_masuk'] ?? null) . '</td>';
-          echo '<td>' . $this->format_time_display($row['jam_scan_pulang'] ?? null) . '</td>';
-          echo '<td>' . ($row['durasi_kerja'] ?? '0') . '</td>';
-          echo '<td>' . ($row['durasi_keterlambatan'] ?? '0') . '</td>';
-          echo '<td>' . strtoupper($row['status_kehadiran'] ?? '-') . '</td>';
-          echo '<td>' . ($row['keterangan_lengkap'] ?? $row['keterangan'] ?? '-') . '</td>';
-          echo '</tr>';
+      $sheet->setCellValueByColumnAndRow($summaryCol,     $hRow2, 'REGULAR');
+      $sheet->setCellValueByColumnAndRow($summaryCol + 1, $hRow2, 'TELAT');
+      $sheet->setCellValueByColumnAndRow($summaryCol + 2, $hRow2, 'BACKUP');
+      $sheet->setCellValueByColumnAndRow($summaryCol + 3, $hRow2, 'OVERTIME');
+
+      // Style all header cells
+      $borderDef = ['borderStyle' => $Border, 'color' => ['rgb' => '000000']];
+      $sheet->getStyle('A' . $hRow1 . ':' . $lastColLtr . $hRow2)->applyFromArray([
+        'font'      => ['bold' => true],
+        'alignment' => ['horizontal' => $HCenter, 'vertical' => $VCenter, 'wrapText' => true],
+        'borders'   => ['allBorders' => $borderDef],
+      ]);
+
+      // Fixed column header backgrounds
+      $fixedHdrBg = ['fillType' => $Fill, 'startColor' => ['rgb' => '5A6C7D']];
+      $fixedFontColor = ['color' => ['rgb' => 'FFFFFF']];
+      for ($c = 1; $c <= 3; $c++) {
+        $ltr = $Coord::stringFromColumnIndex($c);
+        $sheet->getStyle($ltr . $hRow1 . ':' . $ltr . $hRow2)->applyFromArray([
+          'fill' => $fixedHdrBg,
+          'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+        ]);
+      }
+
+      // TOTAL header background
+      $summaryStartLtr = $Coord::stringFromColumnIndex($summaryCol);
+      $sheet->getStyle($summaryStartLtr . $hRow1 . ':' . $lastColLtr . $hRow1)->getFill()
+        ->setFillType($Fill)->getStartColor()->setRGB('8E9AAF');
+      $sheet->getStyle($summaryStartLtr . $hRow1 . ':' . $lastColLtr . $hRow1)->getFont()
+        ->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FFFFFFFF'));
+      $sheet->getStyle($summaryStartLtr . $hRow2 . ':' . $lastColLtr . $hRow2)->getFill()
+        ->setFillType($Fill)->getStartColor()->setRGB('8E9AAF');
+      $sheet->getStyle($summaryStartLtr . $hRow2 . ':' . $lastColLtr . $hRow2)->getFont()
+        ->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FFFFFFFF'));
+
+      // ── Data rows ────────────────────────────────────────
+      $redColor  = new \PhpOffice\PhpSpreadsheet\Style\Color('FFFF0000');
+      $dataRow   = $dataStartRow;
+      $no        = 1;
+
+      foreach ($grouped as $karyawan) {
+        $totalRegular = 0;
+        $totalTelat   = 0;
+        $totalBackup  = 0;
+        $totalOT      = 0;
+
+        $sheet->setCellValueByColumnAndRow(1, $dataRow, $no++);
+        $sheet->setCellValueByColumnAndRow(2, $dataRow, $karyawan['nama']);
+        $sheet->setCellValueByColumnAndRow(3, $dataRow, $karyawan['jabatan']);
+
+        foreach ($dates as $idx => $date) {
+          $col     = $dateStartCol + ($idx * 3);
+          $dayRecs = $karyawan['records'][$date] ?? ['regular' => null, 'backup' => null, 'ot' => null];
+
+          // REGULAR
+          if ($dayRecs['regular']) {
+            $rec     = $dayRecs['regular'];
+            $jamMsk  = $this->format_time_for_excel($rec['jam_scan_masuk'] ?? null);
+            $status  = strtolower($rec['status_kehadiran'] ?? '');
+            $isTelat = ($status === 'telat');
+            $cellRef = $Coord::stringFromColumnIndex($col) . $dataRow;
+            $sheet->setCellValue($cellRef, $jamMsk);
+            if ($isTelat) {
+              $sheet->getStyle($cellRef)->getFont()->setColor($redColor)->setBold(true);
+              $totalTelat++;
+            }
+            if ($status === 'hadir' || $status === 'telat') {
+              $totalRegular++;
+            }
+          }
+
+          // BACKUP
+          if ($dayRecs['backup']) {
+            $rec     = $dayRecs['backup'];
+            $jamMsk  = $this->format_time_for_excel($rec['jam_scan_masuk'] ?? null);
+            $cellRef = $Coord::stringFromColumnIndex($col + 1) . $dataRow;
+            $sheet->setCellValue($cellRef, $jamMsk);
+            $totalBackup++;
+          }
+
+          // OT
+          if ($dayRecs['ot']) {
+            $rec     = $dayRecs['ot'];
+            $jamMsk  = $this->format_time_for_excel($rec['jam_scan_masuk'] ?? null);
+            $cellRef = $Coord::stringFromColumnIndex($col + 2) . $dataRow;
+            $sheet->setCellValue($cellRef, $jamMsk);
+            $totalOT++;
+          }
         }
 
-        // Summary row
-        $total_hadir = 0;
-        $total_telat = 0;
-        $total_izin = 0;
-        $total_alpha = 0;
+        // Summary values
+        $sheet->setCellValueByColumnAndRow($summaryCol,     $dataRow, $totalRegular ?: '');
+        $sheet->setCellValueByColumnAndRow($summaryCol + 1, $dataRow, $totalTelat   ?: '');
+        $sheet->setCellValueByColumnAndRow($summaryCol + 2, $dataRow, $totalBackup  ?: '');
+        $sheet->setCellValueByColumnAndRow($summaryCol + 3, $dataRow, $totalOT      ?: '');
 
-        foreach ($data as $row) {
-          $status = strtolower($row['status_kehadiran'] ?? '');
-          if ($status === 'hadir') $total_hadir++;
-          else if ($status === 'telat') $total_telat++;
-          else if ($status === 'izin' || $status === 'sakit') $total_izin++;
-          else if ($status === 'alpha') $total_alpha++;
+        // Row border + alignment
+        $sheet->getStyle('A' . $dataRow . ':' . $lastColLtr . $dataRow)->applyFromArray([
+          'borders'   => ['allBorders' => $borderDef],
+          'alignment' => ['horizontal' => $HCenter, 'vertical' => $VCenter],
+        ]);
+        // Left-align name & jabatan
+        $sheet->getStyle('B' . $dataRow . ':C' . $dataRow)
+          ->getAlignment()->setHorizontal($HLeft);
+
+        // Alternating row colour
+        if ($no % 2 === 0) {
+          $sheet->getStyle('A' . $dataRow . ':' . $lastColLtr . $dataRow)->getFill()
+            ->setFillType($Fill)->getStartColor()->setRGB('F5F7FA');
         }
 
-        echo '<tr style="background-color: #E7E6E6; font-weight: bold;">';
-        echo '<td colspan="10">RINGKASAN</td>';
-        echo '<td colspan="3">';
-        echo 'Hadir: ' . $total_hadir . ' | ';
-        echo 'Telat: ' . $total_telat . ' | ';
-        echo 'Izin: ' . $total_izin . ' | ';
-        echo 'Alpha: ' . $total_alpha;
-        echo '</td>';
-        echo '</tr>';
-      } else {
-        echo '<tr><td colspan="13" style="text-align:center;">Tidak ada data</td></tr>';
+        $dataRow++;
       }
 
-      echo '</tbody>';
-      echo '</table>';
-      echo '</body>';
-      echo '</html>';
+      // ── Column dimensions ────────────────────────────────
+      $sheet->getColumnDimension('A')->setWidth(5);
+      $sheet->getColumnDimension('B')->setWidth(24);
+      $sheet->getColumnDimension('C')->setWidth(22);
+
+      foreach ($dates as $idx => $date) {
+        $col = $dateStartCol + ($idx * 3);
+        $sheet->getColumnDimensionByColumn($col)->setWidth(10);
+        $sheet->getColumnDimensionByColumn($col + 1)->setWidth(9);
+        $sheet->getColumnDimensionByColumn($col + 2)->setWidth(7);
+      }
+
+      $sheet->getColumnDimensionByColumn($summaryCol)->setWidth(9);
+      $sheet->getColumnDimensionByColumn($summaryCol + 1)->setWidth(7);
+      $sheet->getColumnDimensionByColumn($summaryCol + 2)->setWidth(9);
+      $sheet->getColumnDimensionByColumn($summaryCol + 3)->setWidth(10);
+
+      // Row heights
+      $sheet->getRowDimension($hRow1)->setRowHeight(30);
+      $sheet->getRowDimension($hRow2)->setRowHeight(20);
+
+      // Freeze first 3 columns + header rows
+      $sheet->freezePane($Coord::stringFromColumnIndex($dateStartCol) . $dataStartRow);
+
+      // ── Output ───────────────────────────────────────────
+      header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      header('Content-Disposition: attachment; filename="' . $filename . '"');
+      header('Cache-Control: max-age=0');
+
+      $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+      $writer->save('php://output');
+      exit;
     } catch (Exception $e) {
-      echo 'Error: ' . $e->getMessage();
+      log_message('error', 'export_laporan error: ' . $e->getMessage());
+      echo 'Error generating export: ' . $e->getMessage();
     }
   }
 
@@ -571,7 +784,7 @@ class Back_Laporan_Absen extends CI_Controller
   }
 
   /**
-   * Helper: Format time for display
+   * Helper: Format time for display (H:i)
    */
   private function format_time_display($timeString)
   {
@@ -583,5 +796,25 @@ class Back_Laporan_Absen extends CI_Controller
     }
     // If time only (08:30:00)
     return substr($timeString, 0, 5);
+  }
+
+  /**
+   * Helper: Format time for Excel cell (HH.MM with dot separator, e.g. 08.30)
+   */
+  private function format_time_for_excel($timeString)
+  {
+    if (!$timeString) return '';
+
+    if (strlen($timeString) > 8) {
+      // datetime: 2026-02-16 08:30:00
+      $h = substr($timeString, 11, 2);
+      $m = substr($timeString, 14, 2);
+    } else {
+      // time only: 08:30:00
+      $h = substr($timeString, 0, 2);
+      $m = substr($timeString, 3, 2);
+    }
+
+    return $h . '.' . $m;
   }
 }
