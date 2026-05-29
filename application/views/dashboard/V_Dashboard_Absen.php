@@ -582,8 +582,14 @@
             <div class="col-xl-8 col-12">
               <div class="db-card chart-card-wrap card h-100">
                 <div class="db-card-header text-white" style="background:linear-gradient(140deg,#667eea,#764ba2);">
-                  <h6 class="text-white"><i class="bx bx-bar-chart-alt-2 me-2"></i> Grafik Kehadiran 7 Hari Terakhir</h6>
-                  <small class="text-white" style="font-size:10.5px;opacity:.75;">Update otomatis setiap menit</small>
+                  <h6 class="text-white mb-0"><i class="bx bx-bar-chart-alt-2 me-2"></i> Grafik Kehadiran <span id="chart_period_label">7 Hari</span> Terakhir</h6>
+                  <div class="d-flex align-items-center gap-2">
+                    <small class="text-white d-none d-sm-inline" style="font-size:10.5px;opacity:.75;">Update otomatis setiap menit</small>
+                    <div class="btn-group btn-group-sm" role="group">
+                      <button type="button" class="btn btn-chart-period active" data-hari="7" style="background:rgba(255,255,255,.30);color:#fff;border:1px solid rgba(255,255,255,.4);font-size:11px;font-weight:700;border-radius:6px 0 0 6px;">7 Hari</button>
+                      <button type="button" class="btn btn-chart-period" data-hari="30" style="background:rgba(255,255,255,.12);color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.4);font-size:11px;font-weight:600;border-radius:0 6px 6px 0;">30 Hari</button>
+                    </div>
+                  </div>
                 </div>
                 <div class="card-body px-3 pt-2 pb-2">
                   <div class="chart-container">
@@ -626,6 +632,37 @@
               </div>
             </div>
 
+          </div>
+
+          <!-- ── Section: Pie Chart Kehadiran ─────────────────── -->
+          <div class="section-label mt-3 mb-1"><i class="bx bx-pie-chart-alt-2 me-1"></i> Persentase Kehadiran Hari Ini</div>
+          <div class="row g-3 mb-3">
+            <div class="col-xl-4 col-md-6 col-12">
+              <div class="db-card chart-card-wrap card h-100">
+                <div class="db-card-header text-white" style="background:linear-gradient(140deg,#f093fb,#f5576c);">
+                  <h6 class="text-white mb-0"><i class="bx bx-pie-chart-alt-2 me-2"></i> Distribusi Kehadiran</h6>
+                  <small class="text-white" style="font-size:10.5px;opacity:.75;" id="pie_updated">—</small>
+                </div>
+                <div class="card-body px-3 pt-3 pb-3">
+                  <div style="position:relative;height:260px;">
+                    <canvas id="kehadiranPie"></canvas>
+                  </div>
+                  <div id="pie_legend" class="d-flex flex-wrap justify-content-center gap-2 mt-3"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-xl-8 col-md-6 col-12">
+              <div class="db-card card h-100">
+                <div class="db-card-header text-white" style="background:linear-gradient(140deg,#4e73df,#224abe);">
+                  <h6 class="text-white mb-0"><i class="bx bx-bar-chart me-2"></i> Rincian Persentase Kehadiran</h6>
+                </div>
+                <div class="card-body px-4 pt-3 pb-3 d-flex flex-column justify-content-center">
+                  <div id="pie_stats_breakdown">
+                    <div class="text-muted text-center py-3">Memuat data...</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- ── Section: Analitik, Cuti & Belum Absen ─────────── -->

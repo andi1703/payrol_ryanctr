@@ -41,9 +41,30 @@ class Back_Kasbon extends CI_Controller
     ]);
   }
 
-  public function laporan()
+  // ── Print Kasbon ─────────────────────────────────────────
+  public function print_kasbon()
   {
-    $this->load->view('back/kasbon/V_Kasbon_laporan', ['title' => 'Laporan Kasbon']);
+    $filter = [
+      'status'      => $this->input->get('status'),
+      'id_karyawan' => $this->input->get('id_karyawan'),
+      'jabatan'     => $this->input->get('jabatan'),
+    ];
+    $rows = $this->M_Kasbon->get_all($filter);
+
+    // Buat teks info filter
+    $info = [];
+    if (!empty($filter['jabatan']))     $info[] = 'Jabatan: ' . $filter['jabatan'];
+    if (!empty($filter['id_karyawan'])) {
+      $kar = $this->db->get_where('tb_karyawan', ['id' => $filter['id_karyawan']])->row_array();
+      if ($kar) $info[] = 'Karyawan: ' . $kar['nama'];
+    }
+    if (!empty($filter['status']))      $info[] = 'Status: ' . ucfirst($filter['status']);
+    $filter_info = !empty($info) ? implode(' | ', $info) : '';
+
+    $this->load->view('back/kasbon/V_Kasbon_Print', [
+      'rows'        => $rows,
+      'filter_info' => $filter_info,
+    ]);
   }
 
   // ── API: List ──────────────────────────────────────────────
@@ -53,6 +74,7 @@ class Back_Kasbon extends CI_Controller
     $filter = [
       'status'      => $this->input->get('status'),
       'id_karyawan' => $this->input->get('id_karyawan'),
+      'jabatan'     => $this->input->get('jabatan'),
     ];
     $rows = $this->M_Kasbon->get_all($filter);
     echo json_encode($rows);
@@ -76,11 +98,9 @@ class Back_Kasbon extends CI_Controller
     if (ob_get_length()) ob_clean();
     header('Content-Type: application/json');
 
-    $this->form_validation->set_rules('id_karyawan',   'Karyawan',       'required|integer');
-    $this->form_validation->set_rules('tanggal',       'Tanggal',        'required');
-    $this->form_validation->set_rules('jumlah',        'Jumlah',         'required');
-    $this->form_validation->set_rules('tenor',         'Tenor',          'required|integer|greater_than[0]');
-    $this->form_validation->set_rules('jenis_cicilan', 'Jenis Cicilan',  'required|in_list[bulanan,mingguan]');
+    $this->form_validation->set_rules('id_karyawan', 'Karyawan', 'required|integer');
+    $this->form_validation->set_rules('tanggal',     'Tanggal',  'required');
+    $this->form_validation->set_rules('jumlah',      'Jumlah',   'required');
 
     if ($this->form_validation->run() == FALSE) {
       echo json_encode(['status' => 'error', 'message' => validation_errors()]);
@@ -89,15 +109,6 @@ class Back_Kasbon extends CI_Controller
 
     $id_karyawan = (int)$this->input->post('id_karyawan');
     $stat        = $this->input->post('stat');
-
-    // Cek karyawan sudah punya kasbon aktif (untuk insert baru)
-    if ($stat !== 'edit') {
-      $existing = $this->M_Kasbon->get_aktif_by_karyawan($id_karyawan);
-      if ($existing) {
-        echo json_encode(['status' => 'error', 'message' => 'Karyawan ini masih memiliki kasbon aktif (Sisa Rp ' . number_format($existing['sisa'], 0, ',', '.') . ')']);
-        return;
-      }
-    }
 
     $jumlah = (float)str_replace(['.', ','], ['', '.'], $this->input->post('jumlah'));
 
@@ -139,10 +150,10 @@ class Back_Kasbon extends CI_Controller
       'id_karyawan'    => $id_karyawan,
       'tanggal'        => $this->input->post('tanggal'),
       'jumlah'         => $jumlah,
-      'tenor'          => (int)$this->input->post('tenor'),
-      'jenis_cicilan'  => $this->input->post('jenis_cicilan') === 'mingguan' ? 'mingguan' : 'bulanan',
-      'mode_cicilan'   => $mode_cicilan,
-      'cicilan_detail' => $cicilan_detail,
+      'tenor'          => 999,
+      'jenis_cicilan'  => 'bulanan',
+      'mode_cicilan'   => 'auto',
+      'cicilan_detail' => null,
       'keterangan'     => $this->input->post('keterangan'),
       'created_by'     => $this->session->userdata('id') ?: null,
     ];
@@ -151,7 +162,35 @@ class Back_Kasbon extends CI_Controller
       $id = (int)$this->input->post('id');
       $ok = $this->M_Kasbon->update($id, $data);
     } else {
-      $ok = $this->M_Kasbon->insert($data);
+      // Cek apakah karyawan sudah punya kasbon aktif — jika ada, tambahkan nominalnya
+      $existing = $this->M_Kasbon->get_aktif_by_karyawan($id_karyawan);
+      if ($existing) {
+        $new_sisa = $existing['sisa'] + $jumlah;
+        $ok = $this->M_Kasbon->update($existing['id'], [
+          'jumlah' => $existing['jumlah'] + $jumlah,
+          'sisa'   => $new_sisa,
+        ]);
+        if ($ok) {
+          // Catat tambah kasbon sebagai log entry agar muncul di timeline
+          $log_count = $this->db->where('id_kasbon', $existing['id'])->count_all_results('tb_kasbon_log');
+          $tanggal   = $this->input->post('tanggal') ?: date('Y-m-d');
+          $periode   = date('Y-m', strtotime($tanggal));
+          $this->db->insert('tb_kasbon_log', [
+            'id_kasbon'   => $existing['id'],
+            'tipe'        => 'tambah',
+            'id_karyawan' => $id_karyawan,
+            'periode'     => $periode,
+            'cicilan_ke'  => $log_count + 1,
+            'nominal'     => $jumlah,
+            'sisa_setelah' => $new_sisa,
+            'keterangan'  => $this->input->post('keterangan'),
+            'created_by'  => $this->session->userdata('id') ?: null,
+            'created_at'  => date('Y-m-d H:i:s', strtotime($tanggal)),
+          ]);
+        }
+      } else {
+        $ok = $this->M_Kasbon->insert($data);
+      }
     }
 
     echo $ok
@@ -189,7 +228,8 @@ class Back_Kasbon extends CI_Controller
 
     $id_kasbon   = (int)$this->input->post('id_kasbon');
     $id_karyawan = (int)$this->input->post('id_karyawan');
-    $periode     = $this->input->post('periode');   // YYYY-MM atau YYYY-MM-DD
+    $periode     = $this->input->post('periode');
+    $nominal_override = (float)str_replace(['.', ','], ['', '.'], $this->input->post('nominal') ?: 0);
     $created_by  = $this->session->userdata('id') ?: null;
 
     if (!$id_kasbon || !$id_karyawan || !$periode) {
@@ -209,17 +249,7 @@ class Back_Kasbon extends CI_Controller
       return;
     }
 
-    // Pastikan tidak ada double bayar periode yang sama
-    $log_existing = $this->db->get_where('tb_kasbon_log', [
-      'id_kasbon' => $id_kasbon,
-      'periode'   => $periode,
-    ])->row_array();
-    if ($log_existing) {
-      echo json_encode(['status' => 'error', 'message' => 'Cicilan untuk periode ini sudah pernah diproses']);
-      return;
-    }
-
-    $nominal = $this->M_Kasbon->proses_cicilan($id_karyawan, $periode, $created_by);
+    $nominal = $this->M_Kasbon->proses_cicilan($id_karyawan, $periode, $created_by, $nominal_override > 0 ? $nominal_override : null);
 
     if ($nominal === false) {
       echo json_encode(['status' => 'error', 'message' => 'Gagal memproses cicilan']);
@@ -265,16 +295,6 @@ class Back_Kasbon extends CI_Controller
     header('Content-Type: application/json');
     $id_kasbon = (int)$this->input->get('id_kasbon');
     echo json_encode($this->M_Kasbon->get_log($id_kasbon));
-  }
-
-  // ── API: Laporan ───────────────────────────────────────────
-  public function api_laporan()
-  {
-    header('Content-Type: application/json');
-    $periode_awal  = $this->input->get('periode_awal')  ?: date('Y-m');
-    $periode_akhir = $this->input->get('periode_akhir') ?: date('Y-m');
-    $rows = $this->M_Kasbon->get_laporan($periode_awal, $periode_akhir);
-    echo json_encode(['status' => 'success', 'data' => $rows]);
   }
 
   // ── API: Summary cards ─────────────────────────────────────

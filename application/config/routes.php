@@ -49,9 +49,14 @@ defined('BASEPATH') or exit('No direct script access allowed');
 | Examples:	my-controller/index	-> my_controller/index
 |		my-controller/my-method	-> my_controller/my_method
 */
-$route['default_controller'] = 'welcome';
+$route['default_controller'] = 'Auth';
 $route['404_override'] = '';
 $route['translate_uri_dashes'] = FALSE;
+
+// ── Auth routes ──────────────────────────────────────────────────────────────
+$route['login']          = 'Auth/index';
+$route['logout']         = 'Auth/logout';
+$route['auth/proses']    = 'Auth/proses';
 
 // Routes for Absen dashboard (Back_Absen controller)
 $route['back_absen'] = 'Back_Absen';
@@ -80,3 +85,14 @@ $route['karyawan/toggle_status'] = 'Back_Karyawan/toggle_status';
 $route['jam-kerja'] = 'Back_JamKerja/index';
 $route['jam-kerja/tambah'] = 'Back_JamKerja/add';
 $route['jam-kerja/edit/(:num)'] = 'Back_JamKerja/edit/$1';
+
+// ===== ROLE MENU ROUTES =====
+$route['Back_RoleMenu']        = 'Back_RoleMenu/index';
+$route['Back_RoleMenu/toggle'] = 'Back_RoleMenu/toggle';
+
+// ===== USER / ADMIN ROUTES =====
+$route['Back_User']                        = 'Back_User/index';
+$route['Back_User/get_detail_ajax/(:num)'] = 'Back_User/get_detail_ajax/$1';
+$route['Back_User/tambah_proses']          = 'Back_User/tambah_proses';
+$route['Back_User/edit_proses']            = 'Back_User/edit_proses';
+$route['Back_User/hapus_proses/(:num)']    = 'Back_User/hapus_proses/$1';

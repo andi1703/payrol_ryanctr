@@ -333,21 +333,44 @@ class Back_Pelanggaran extends CI_Controller
   // ── Export Excel ───────────────────────────────────────────
   public function export_excel()
   {
+    $this->db->db_debug = FALSE;
+    if (ob_get_length()) ob_clean();
+    error_reporting(0);
+
     $tgl_awal    = $this->input->get('tgl_awal')  ?: date('Y-m-01');
     $tgl_akhir   = $this->input->get('tgl_akhir') ?: date('Y-m-t');
     $bulan       = (int)date('m', strtotime($tgl_awal));
     $tahun       = (int)date('Y', strtotime($tgl_awal));
     $jabatan_raw = $this->input->get('jabatan') ?: '';
     $jabatan_arr = $jabatan_raw !== '' ? array_filter(array_map('trim', explode(',', $jabatan_raw))) : [];
+    $jabatan     = $jabatan_raw;
 
-    $result      = $this->M_Pelanggaran->get_laporan_bulanan($tgl_awal, $tgl_akhir, $jabatan_arr);
+    $hari_mulai  = (int)date('j', strtotime($tgl_awal));
+    $hari_akhir  = (int)date('j', strtotime($tgl_akhir));
     $jumlah_hari = cal_days_in_month(CAL_GREGORIAN, $bulan, $tahun);
-    $lookup      = $result['lookup'];
+    if ($hari_mulai < 1)            $hari_mulai = 1;
+    if ($hari_akhir > $jumlah_hari) $hari_akhir = $jumlah_hari;
+    $numCols     = $hari_akhir - $hari_mulai + 1;
+
+    $result  = $this->M_Pelanggaran->get_laporan_bulanan($tgl_awal, $tgl_akhir, $jabatan_arr);
+    $lookup  = $result['lookup'];
+
+    // Hari libur
+    $libur_rows = $this->db
+      ->select('DAY(tanggal_libur) as hari, nama_libur')
+      ->where('MONTH(tanggal_libur)', $bulan)
+      ->where('YEAR(tanggal_libur)',  $tahun)
+      ->get('tb_hari_libur')->result_array();
+    $hari_libur = [];
+    foreach ($libur_rows as $lr) {
+      $hari_libur[(int)$lr['hari']] = $lr['nama_libur'];
+    }
 
     $nama_bulan = [
       '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ];
+    $dow_abbr = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
 
     require_once APPPATH . '../vendor/autoload.php';
 
@@ -357,154 +380,312 @@ class Back_Pelanggaran extends CI_Controller
 
     $Fill    = \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID;
     $HCenter = \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER;
+    $VCenter = \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER;
     $Coord   = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::class;
+
+    // ── Column layout ─────────────────────────────────────
+    // Col 1=NO, 2=NAMA, 3..3+numCols-1=days, totPoinCol, nomPoinCol, totPotCol
+    $dCol        = 3;                         // first day column index (1-based)
+    $totPoinCol  = $dCol + $numCols;          // TOTAL POIN
+    $nomPoinCol  = $totPoinCol + 1;           // NOMINAL/POIN
+    $totPotCol   = $nomPoinCol + 1;           // TOTAL POTONGAN
+    $lastColLtr  = $Coord::stringFromColumnIndex($totPotCol);
 
     // ── Title block ───────────────────────────────────────
     $sheet->setCellValue('A1', 'POINT TEMUAN TEAM RYAN KATERING');
-    $sheet->mergeCells('A1:F1');
+    $sheet->mergeCells('A1:' . $lastColLtr . '1');
     $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+    $sheet->getStyle('A1')->getAlignment()->setHorizontal($HCenter);
 
-    $sheet->setCellValue('A2', 'BULAN');
-    $sheet->setCellValue('B2', $nama_bulan[$bulan] . '-' . substr($tahun, 2));
-    $sheet->setCellValue('A3', 'LOKASI');
-    $sheet->setCellValue('B3', $jabatan ?: 'Semua Jabatan');
+    $fmtTgl = function ($tgl) use ($nama_bulan) {
+      $p = explode('-', $tgl);
+      return (int)$p[2] . ' ' . ($nama_bulan[(int)$p[1]] ?? '') . ' ' . $p[0];
+    };
+    $sheet->setCellValue('A2', 'PERIODE');
+    $sheet->setCellValue('B2', $fmtTgl($tgl_awal) . ' s/d ' . $fmtTgl($tgl_akhir));
+    $sheet->setCellValue('A3', 'JABATAN');
+    $sheet->setCellValue('B3', $jabatan ? implode(', ', $jabatan_arr) : 'Semua Jabatan');
     $sheet->getStyle('A2:A3')->getFont()->setBold(true);
 
     // ── Column headers row 5 ──────────────────────────────
     $hRow = 5;
-    $dCol = 4; // D column = day 1
 
     $sheet->setCellValueByColumnAndRow(1, $hRow, 'NO');
     $sheet->setCellValueByColumnAndRow(2, $hRow, 'NAMA');
-    $sheet->setCellValueByColumnAndRow(3, $hRow, 'JABATAN');
 
-    $dowAbbr = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
-    for ($d = 1; $d <= $jumlah_hari; $d++) {
-      $col = $dCol + $d - 1;
+    for ($d = $hari_mulai; $d <= $hari_akhir; $d++) {
+      $col = $dCol + ($d - $hari_mulai);
       $dow = (int)date('w', mktime(0, 0, 0, $bulan, $d, $tahun));
+      $isRed = ($dow === 0 || $dow === 6) || isset($hari_libur[$d]);
+
       $sheet->setCellValueByColumnAndRow($col, $hRow,     $d);
-      $sheet->setCellValueByColumnAndRow($col, $hRow + 1, $dowAbbr[$dow]);
-      $sheet->getColumnDimensionByColumn($col)->setWidth(5.5);
+      $sheet->setCellValueByColumnAndRow($col, $hRow + 1, $dow_abbr[$dow]);
+      $sheet->getColumnDimensionByColumn($col)->setWidth(5);
+
+      // Red background for weekend/holiday, dark otherwise
+      $bgHex = $isRed ? 'DC2626' : '1A1A2E';
+      $sheet->getStyleByColumnAndRow($col, $hRow)->applyFromArray([
+        'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+        'fill'      => ['fillType' => $Fill, 'startColor' => ['rgb' => $bgHex]],
+        'alignment' => ['horizontal' => $HCenter],
+      ]);
+      $sheet->getStyleByColumnAndRow($col, $hRow + 1)->applyFromArray([
+        'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+        'fill'      => ['fillType' => $Fill, 'startColor' => ['rgb' => $bgHex]],
+        'alignment' => ['horizontal' => $HCenter],
+      ]);
     }
 
-    $totalCol   = $dCol + $jumlah_hari;
-    $nominalCol = $totalCol + 1;
-    $lastColLtr = $Coord::stringFromColumnIndex($nominalCol);
+    $sheet->setCellValueByColumnAndRow($totPoinCol, $hRow, 'TOTAL' . "\n" . 'POIN');
+    $sheet->setCellValueByColumnAndRow($nomPoinCol, $hRow, 'NOMINAL' . "\n" . '/POIN');
+    $sheet->setCellValueByColumnAndRow($totPotCol,  $hRow, 'TOTAL' . "\n" . 'POTONGAN');
 
-    $sheet->setCellValueByColumnAndRow($totalCol,   $hRow, 'TOTAL');
-    $sheet->setCellValueByColumnAndRow($nominalCol, $hRow, 'NOMINAL');
+    // Merge 2-row header for NO, NAMA, TOTAL POIN, NOMINAL/POIN, TOTAL POTONGAN
+    $sheet->mergeCells('A' . $hRow . ':A' . ($hRow + 1));
+    $sheet->mergeCells('B' . $hRow . ':B' . ($hRow + 1));
+    $tPL = $Coord::stringFromColumnIndex($totPoinCol);
+    $nPL = $Coord::stringFromColumnIndex($nomPoinCol);
+    $tPO = $Coord::stringFromColumnIndex($totPotCol);
+    $sheet->mergeCells("{$tPL}{$hRow}:{$tPL}" . ($hRow + 1));
+    $sheet->mergeCells("{$nPL}{$hRow}:{$nPL}" . ($hRow + 1));
+    $sheet->mergeCells("{$tPO}{$hRow}:{$tPO}" . ($hRow + 1));
 
-    // Merge multi-row header cells
-    for ($c = 1; $c <= 3; $c++) {
-      $l = $Coord::stringFromColumnIndex($c);
-      $sheet->mergeCells("{$l}{$hRow}:{$l}" . ($hRow + 1));
-    }
-    $tL = $Coord::stringFromColumnIndex($totalCol);
-    $nL = $Coord::stringFromColumnIndex($nominalCol);
-    $sheet->mergeCells("{$tL}{$hRow}:{$tL}" . ($hRow + 1));
-    $sheet->mergeCells("{$nL}{$hRow}:{$nL}" . ($hRow + 1));
-
-    $headerStyle = [
+    $fixedHeaderStyle = [
       'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
       'fill'      => ['fillType' => $Fill, 'startColor' => ['rgb' => '1A1A2E']],
-      'alignment' => ['horizontal' => $HCenter, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+      'alignment' => ['horizontal' => $HCenter, 'vertical' => $VCenter, 'wrapText' => true],
     ];
-    $sheet->getStyle("A{$hRow}:{$lastColLtr}" . ($hRow + 1))->applyFromArray($headerStyle);
+    $sheet->getStyle('A' . $hRow . ':B' . ($hRow + 1))->applyFromArray($fixedHeaderStyle);
+    $sheet->getStyleByColumnAndRow($totPoinCol, $hRow)->applyFromArray($fixedHeaderStyle);
+    $sheet->getStyleByColumnAndRow($nomPoinCol, $hRow)->applyFromArray($fixedHeaderStyle);
+    $sheet->getStyleByColumnAndRow($totPotCol,  $hRow)->applyFromArray($fixedHeaderStyle);
+
+    // ── Column letter shortcuts ───────────────────────────
+    $totPoinLtr = $Coord::stringFromColumnIndex($totPoinCol);
+    $nomPoinLtr = $Coord::stringFromColumnIndex($nomPoinCol);
+    $totPotLtr  = $Coord::stringFromColumnIndex($totPotCol);
+    $rpFormat   = '_("Rp"* #,##0_);_("Rp"* (#,##0);_("Rp"* "-"_);_(@_)'; // Indonesian Rp format
 
     // ── Data rows ─────────────────────────────────────────
-    $dataRow    = $hRow + 2;
-    $prevJab    = null;
-    $no         = 0;
-    $grandTotal = 0;
+    $dataRow       = $hRow + 2;
+    $subtotalRows  = []; // collect subtotal row numbers for grand total SUM
 
+    // Group karyawan by jabatan (same as JS)
+    $groups = [];
     foreach ($result['karyawan'] as $k) {
-      $kid = (int)$k['id'];
+      $jab = $k['jabatan'] ?: 'Lainnya';
+      if (!isset($groups[$jab])) $groups[$jab] = [];
+      $groups[$jab][] = $k;
+    }
 
-      // Jabatan group header
-      if ($k['jabatan'] !== $prevJab) {
-        $prevJab = $k['jabatan'];
-        $no      = 0;
-        $sheet->setCellValueByColumnAndRow(1, $dataRow, strtoupper($k['jabatan']));
-        $sheet->mergeCellsByColumnAndRow(1, $dataRow, $nominalCol, $dataRow);
-        $sheet->getStyleByColumnAndRow(1, $dataRow)->applyFromArray([
-          'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-          'fill' => ['fillType' => $Fill, 'startColor' => ['rgb' => '667EEA']],
+    foreach ($groups as $jabGroup => $members) {
+      // Pre-calculate rows for this group (skip zero-poin employees)
+      $groupRows = [];
+
+      foreach ($members as $k) {
+        $kid      = (int)$k['id'];
+        $rowPoin  = 0;
+        $dayCells = [];
+
+        for ($d = $hari_mulai; $d <= $hari_akhir; $d++) {
+          if (!empty($lookup[$kid][$d])) {
+            $rowPoin += $lookup[$kid][$d]['poin'];
+            $dayCells[$d] = $lookup[$kid][$d];
+          }
+        }
+
+        if ($rowPoin === 0) continue; // skip no-violation employees (same as JS)
+
+        $groupRows[] = ['k' => $k, 'poin' => $rowPoin, 'cells' => $dayCells];
+      }
+
+      if (empty($groupRows)) continue; // skip groups with no violations
+
+      // Group header row (jabatan)
+      $sheet->setCellValueByColumnAndRow(1, $dataRow, strtoupper($jabGroup));
+      $sheet->mergeCellsByColumnAndRow(1, $dataRow, $totPotCol, $dataRow);
+      $sheet->getStyleByColumnAndRow(1, $dataRow)->applyFromArray([
+        'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+        'fill' => ['fillType' => $Fill, 'startColor' => ['rgb' => '667EEA']],
+      ]);
+      $dataRow++;
+
+      $grpDataStart = $dataRow; // first data row of this group
+
+      $no = 0;
+      foreach ($groupRows as $gr) {
+        $no++;
+        $k        = $gr['k'];
+        $dayCells = $gr['cells'];
+
+        $sheet->setCellValueByColumnAndRow(1, $dataRow, $no);
+        $sheet->setCellValueByColumnAndRow(2, $dataRow, $k['nama']);
+
+        for ($d = $hari_mulai; $d <= $hari_akhir; $d++) {
+          $col = $dCol + ($d - $hari_mulai);
+          if (!empty($dayCells[$d])) {
+            $poin = $dayCells[$d]['poin'];
+            $hex  = strtoupper(ltrim($dayCells[$d]['warna'], '#'));
+            $sheet->setCellValueByColumnAndRow($col, $dataRow, $poin);
+            $sheet->getStyleByColumnAndRow($col, $dataRow)->applyFromArray([
+              'alignment' => ['horizontal' => $HCenter],
+              'font'      => ['bold' => true],
+            ]);
+            if (strlen($hex) === 6) {
+              $sheet->getStyleByColumnAndRow($col, $dataRow)->getFill()
+                ->setFillType($Fill)->getStartColor()->setRGB($hex);
+            }
+            // Tooltip via comment
+            if (!empty($dayCells[$d]['detail'])) {
+              $ltr     = $Coord::stringFromColumnIndex($col);
+              $comment = $sheet->getComment("{$ltr}{$dataRow}");
+              $comment->getText()->createTextRun($dayCells[$d]['detail']);
+            }
+          }
+        }
+
+        // TOTAL POIN: SUM day columns for this row
+        $dayStart = $Coord::stringFromColumnIndex($dCol);
+        $dayEnd   = $Coord::stringFromColumnIndex($dCol + $numCols - 1);
+        $sheet->setCellValueByColumnAndRow(
+          $totPoinCol,
+          $dataRow,
+          "=SUM({$dayStart}{$dataRow}:{$dayEnd}{$dataRow})"
+        );
+
+        // NOMINAL/POIN: numeric 1000 with Rp currency format
+        $sheet->setCellValueByColumnAndRow($nomPoinCol, $dataRow, 1000);
+        $sheet->getStyleByColumnAndRow($nomPoinCol, $dataRow)->applyFromArray([
+          'numberFormat' => ['formatCode' => $rpFormat],
+          'font'         => ['color' => ['rgb' => '555555']],
+          'alignment'    => ['horizontal' => $HCenter],
+        ]);
+
+        // TOTAL POTONGAN: formula = TOTAL_POIN * NOMINAL_POIN
+        $sheet->setCellValueByColumnAndRow(
+          $totPotCol,
+          $dataRow,
+          "={$totPoinLtr}{$dataRow}*{$nomPoinLtr}{$dataRow}"
+        );
+        $sheet->getStyleByColumnAndRow($totPotCol, $dataRow)->applyFromArray([
+          'font'         => ['bold' => true, 'color' => ['rgb' => 'DC2626']],
+          'numberFormat' => ['formatCode' => $rpFormat],
+        ]);
+
+        $sheet->getStyleByColumnAndRow($totPoinCol, $dataRow)->applyFromArray([
+          'font'      => ['bold' => true],
+          'alignment' => ['horizontal' => $HCenter],
         ]);
         $dataRow++;
       }
 
-      $no++;
-      $rowTotal = 0;
-      $sheet->setCellValueByColumnAndRow(1, $dataRow, $no);
-      $sheet->setCellValueByColumnAndRow(2, $dataRow, $k['nama']);
-      $sheet->setCellValueByColumnAndRow(3, $dataRow, $k['jabatan']);
+      $grpDataEnd = $dataRow - 1; // last data row of this group
 
-      for ($d = 1; $d <= $jumlah_hari; $d++) {
-        if (!empty($lookup[$kid][$d])) {
-          $nom       = $lookup[$kid][$d]['nominal'];
-          $rowTotal += $nom;
-          $col       = $dCol + $d - 1;
-          $ltr       = $Coord::stringFromColumnIndex($col);
-          $sheet->setCellValueByColumnAndRow($col, $dataRow, $nom);
-          $sheet->getStyleByColumnAndRow($col, $dataRow)->getNumberFormat()->setFormatCode('#,##0');
-          $hex = strtoupper(ltrim($lookup[$kid][$d]['warna'], '#'));
-          if (strlen($hex) === 6) {
-            $sheet->getStyle("{$ltr}{$dataRow}")->getFill()
-              ->setFillType($Fill)->getStartColor()->setRGB($hex);
-          }
-          // Tooltip via comment
-          if (!empty($lookup[$kid][$d]['detail'])) {
-            $comment = $sheet->getComment("{$ltr}{$dataRow}");
-            $comment->getText()->createTextRun($lookup[$kid][$d]['detail']);
-          }
-        }
-      }
+      // Subtotal row
+      $sheet->setCellValueByColumnAndRow(1, $dataRow, 'Subtotal ' . $jabGroup);
+      $sheet->mergeCellsByColumnAndRow(1, $dataRow, $dCol + $numCols - 1, $dataRow);
 
-      $grandTotal += $rowTotal;
-      $sheet->setCellValueByColumnAndRow($totalCol,   $dataRow, $rowTotal);
-      $sheet->setCellValueByColumnAndRow($nominalCol, $dataRow, $rowTotal);
-      $sheet->getStyleByColumnAndRow($nominalCol, $dataRow)->getNumberFormat()->setFormatCode('"Rp "#,##0');
-      $sheet->getStyleByColumnAndRow($totalCol,   $dataRow)->getFont()->setBold(true);
-      $sheet->getStyleByColumnAndRow($nominalCol, $dataRow)->getFont()->setBold(true);
+      // SUM formulas for subtotal
+      $sheet->setCellValueByColumnAndRow(
+        $totPoinCol,
+        $dataRow,
+        "=SUM({$totPoinLtr}{$grpDataStart}:{$totPoinLtr}{$grpDataEnd})"
+      );
+      $sheet->setCellValueByColumnAndRow($nomPoinCol, $dataRow, '');
+      $sheet->setCellValueByColumnAndRow(
+        $totPotCol,
+        $dataRow,
+        "=SUM({$totPotLtr}{$grpDataStart}:{$totPotLtr}{$grpDataEnd})"
+      );
+
+      $sheet->getStyle('A' . $dataRow . ':' . $lastColLtr . $dataRow)->applyFromArray([
+        'font' => ['bold' => true],
+        'fill' => ['fillType' => $Fill, 'startColor' => ['rgb' => 'E8EAF6']],
+      ]);
+      $sheet->getStyleByColumnAndRow($totPotCol, $dataRow)->applyFromArray([
+        'font'         => ['bold' => true, 'color' => ['rgb' => 'DC2626']],
+        'numberFormat' => ['formatCode' => $rpFormat],
+      ]);
+      $sheet->getStyleByColumnAndRow($totPoinCol, $dataRow)->applyFromArray([
+        'font'      => ['bold' => true],
+        'alignment' => ['horizontal' => $HCenter],
+      ]);
+
+      $subtotalRows[] = $dataRow;
       $dataRow++;
     }
 
-    // Grand total
-    $sheet->setCellValueByColumnAndRow(1,           $dataRow, 'GRAND TOTAL');
-    $sheet->mergeCellsByColumnAndRow(1, $dataRow, $totalCol, $dataRow);
-    $sheet->setCellValueByColumnAndRow($nominalCol, $dataRow, $grandTotal);
-    $sheet->getStyle("A{$dataRow}:{$lastColLtr}{$dataRow}")->applyFromArray([
-      'font' => ['bold' => true, 'size' => 12],
+    // ── Grand total row ───────────────────────────────────
+    $sheet->setCellValueByColumnAndRow(1, $dataRow, 'GRAND TOTAL');
+    $sheet->mergeCellsByColumnAndRow(1, $dataRow, $dCol + $numCols - 1, $dataRow);
+
+    // SUM of all subtotal rows
+    $sumPoinParts = array_map(fn ($r) => "{$totPoinLtr}{$r}", $subtotalRows);
+    $sumPotParts  = array_map(fn ($r) => "{$totPotLtr}{$r}",  $subtotalRows);
+    $sheet->setCellValueByColumnAndRow(
+      $totPoinCol,
+      $dataRow,
+      '=' . implode('+', $sumPoinParts ?: ['0'])
+    );
+    $sheet->setCellValueByColumnAndRow($nomPoinCol, $dataRow, '');
+    $sheet->setCellValueByColumnAndRow(
+      $totPotCol,
+      $dataRow,
+      '=' . implode('+', $sumPotParts ?: ['0'])
+    );
+
+    $sheet->getStyle('A' . $dataRow . ':' . $lastColLtr . $dataRow)->applyFromArray([
+      'font' => ['bold' => true, 'size' => 11],
       'fill' => ['fillType' => $Fill, 'startColor' => ['rgb' => 'F0FDF4']],
     ]);
-    $sheet->getStyleByColumnAndRow($nominalCol, $dataRow)->getNumberFormat()->setFormatCode('"Rp "#,##0');
+    $sheet->getStyleByColumnAndRow($totPotCol, $dataRow)->applyFromArray([
+      'font'         => ['bold' => true, 'color' => ['rgb' => 'DC2626']],
+      'numberFormat' => ['formatCode' => $rpFormat],
+    ]);
+    $sheet->getStyleByColumnAndRow($totPoinCol, $dataRow)->applyFromArray([
+      'font'      => ['bold' => true],
+      'alignment' => ['horizontal' => $HCenter],
+    ]);
+    $dataRow++;
 
-    // Legend
-    $dataRow += 2;
-    $sheet->setCellValueByColumnAndRow(1, $dataRow, 'KETERANGAN WARNA:');
-    $sheet->getStyleByColumnAndRow(1, $dataRow)->getFont()->setBold(true);
+    // ── Legend (one per row, stacked vertically under NAMA column) ───────────
     $dataRow++;
     foreach ($this->M_Pelanggaran->get_all_kategori(true) as $kat) {
-      $sheet->setCellValueByColumnAndRow(1, $dataRow, $kat['nama_kategori']);
-      $sheet->setCellValueByColumnAndRow(
-        2,
-        $dataRow,
-        $kat['is_custom'] ? 'Custom' : 'Rp ' . number_format($kat['nominal'], 0, ',', '.')
-      );
+      $label = $kat['nama_kategori'] . ($kat['nilai_poin'] > 0 ? ' (' . $kat['nilai_poin'] . ' poin)' : '');
+      $sheet->setCellValueByColumnAndRow(1, $dataRow, $label);
+      $sheet->mergeCellsByColumnAndRow(1, $dataRow, 2, $dataRow);
       $hex = strtoupper(ltrim($kat['warna'], '#'));
       if (strlen($hex) === 6) {
         $sheet->getStyleByColumnAndRow(1, $dataRow)->getFill()
           ->setFillType($Fill)->getStartColor()->setRGB($hex);
+        $r = hexdec(substr($hex, 0, 2));
+        $g = hexdec(substr($hex, 2, 2));
+        $b = hexdec(substr($hex, 4, 2));
+        $brightness = (0.299 * $r + 0.587 * $g + 0.114 * $b);
+        $txtClr = $brightness > 145 ? '111111' : 'FFFFFF';
+        $sheet->getStyleByColumnAndRow(1, $dataRow)->getFont()->getColor()->setRGB($txtClr);
       }
+      $sheet->getStyleByColumnAndRow(1, $dataRow)->applyFromArray([
+        'font'      => ['size' => 9, 'bold' => false],
+        'alignment' => [
+          'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT,
+          'vertical'   => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER
+        ],
+      ]);
+      $sheet->getRowDimension($dataRow)->setRowHeight(15);
       $dataRow++;
     }
 
-    // Auto-width fixed columns
-    $sheet->getColumnDimension('A')->setWidth(5);
-    $sheet->getColumnDimension('B')->setWidth(22);
-    $sheet->getColumnDimension('C')->setWidth(18);
-    $sheet->getColumnDimensionByColumn($totalCol)->setWidth(10);
-    $sheet->getColumnDimensionByColumn($nominalCol)->setWidth(16);
+    // ── Column widths ─────────────────────────────────────
+    $sheet->getColumnDimension('A')->setWidth(6);
+    $sheet->getColumnDimension('B')->setWidth(24);
+    $sheet->getColumnDimensionByColumn($totPoinCol)->setWidth(10);
+    $sheet->getColumnDimensionByColumn($nomPoinCol)->setWidth(12);
+    $sheet->getColumnDimensionByColumn($totPotCol)->setWidth(16);
+
+    // Row heights for header
+    $sheet->getRowDimension($hRow)->setRowHeight(20);
+    $sheet->getRowDimension($hRow + 1)->setRowHeight(16);
 
     $filename = 'Pelanggaran_' . $nama_bulan[$bulan] . '_' . $tahun . '.xlsx';
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

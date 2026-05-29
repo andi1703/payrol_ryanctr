@@ -95,25 +95,25 @@
         if (response.show_data && response.show_data.length > 0) {
           response.show_data.forEach((row, index) => {
             const jenisBadgeMap = {
-              tahunan: '<span class="badge bg-success text-white">Cuti Tahunan</span>',
-              sakit: '<span class="badge bg-danger text-white">Cuti Sakit</span>',
-              izin: '<span class="badge bg-warning text-white">Cuti Izin</span>',
-              lainnya: '<span class="badge bg-secondary text-white">Lainnya</span>'
+              tahunan: '<span class="badge-tahunan">Cuti Tahunan</span>',
+              sakit: '<span class="badge-sakit">Cuti Sakit</span>',
+              izin: '<span class="badge-izin">Cuti Izin</span>',
+              lainnya: '<span class="badge-lainnya">Lainnya</span>'
             };
-            const jenisBadge = jenisBadgeMap[row.jenis_cuti] || `<span class="badge bg-secondary text-white">${row.jenis_cuti || '-'}</span>`;
+            const jenisBadge = jenisBadgeMap[row.jenis_cuti] || `<span class="badge-lainnya">${row.jenis_cuti || '-'}</span>`;
             html += `
               <tr>
                 <td class="text-center">${index + 1}</td>
-                <td>${row.nama_jabatan || '-'}</td>
+                <td class="td-jabatan">${row.nama_jabatan || '-'}</td>
                 <td class="text-center">${jenisBadge}</td>
-                <td class="text-center"><span class="badge bg-primary text-white">${row.jumlah_cuti_tahunan} hari</span></td>
-                <td>${row.keterangan || '-'}</td>
+                <td class="text-center"><span class="badge-hari">${row.jumlah_cuti_tahunan} hari</span></td>
+                <td class="td-ket">${row.keterangan || '-'}</td>
                 <td class="text-center">
-                  <div class="btn-group">
-                    <button class="btn btn-sm btn-warning" onclick="edit_data(${row.id})" title="Edit">
+                  <div class="aksi-grup">
+                    <button class="aksi-btn aksi-edit" onclick="edit_data(${row.id})" title="Edit">
                       <i class="ri-edit-line"></i>
                     </button>
-                    <button class="btn btn-sm btn-danger" onclick="hapus_data(${row.id})" title="Hapus">
+                    <button class="aksi-btn aksi-hapus" onclick="hapus_data(${row.id})" title="Hapus">
                       <i class="ri-delete-bin-line"></i>
                     </button>
                   </div>
@@ -132,6 +132,14 @@
             [1, 'asc']
           ],
           pageLength: 25,
+          columnDefs: [{
+            orderable: false,
+            targets: 0
+          }],
+          rowCallback: function(row, data, index) {
+            var info = this.api().page.info();
+            $('td:eq(0)', row).html(info.start + index + 1);
+          },
           language: {
             search: "Cari:",
             lengthMenu: "Tampilkan _MENU_ data per halaman",

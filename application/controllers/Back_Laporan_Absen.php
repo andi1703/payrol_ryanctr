@@ -76,34 +76,19 @@ class Back_Laporan_Absen extends CI_Controller
 
       // Filter karyawan dan jabatan
       $karyawan_id = $this->input->get('karyawan_id');
-      $jabatan_id = $this->input->get('jabatan_id');
+      $jabatan_val = $this->input->get('jabatan_nama');
 
       if ($karyawan_id) {
         $filters['karyawan_id'] = $karyawan_id;
       }
 
-      if ($jabatan_id) {
-        // Support multiple jabatan IDs (comma-separated)
-        $this->load->model('M_Jabatan');
-        $ids = array_filter(array_map('trim', explode(',', $jabatan_id)));
-        if (count($ids) === 1) {
-          // Single jabatan — existing behaviour
-          $jabatan_data = $this->M_Jabatan->get_by_id($ids[0]);
-          if ($jabatan_data && isset($jabatan_data['jabatan'])) {
-            $filters['jabatan_nama'] = $jabatan_data['jabatan'];
-          }
-        } else {
-          // Multiple jabatan — collect names for where_in
-          $jabatan_names = [];
-          foreach ($ids as $id) {
-            $jabatan_data = $this->M_Jabatan->get_by_id($id);
-            if ($jabatan_data && isset($jabatan_data['jabatan'])) {
-              $jabatan_names[] = $jabatan_data['jabatan'];
-            }
-          }
-          if (!empty($jabatan_names)) {
-            $filters['jabatan_nama_list'] = $jabatan_names;
-          }
+      if ($jabatan_val) {
+        // Support multiple jabatan names (comma-separated)
+        $names = array_values(array_filter(array_map('trim', explode(',', $jabatan_val))));
+        if (count($names) === 1) {
+          $filters['jabatan_nama'] = $names[0];
+        } else if (count($names) > 1) {
+          $filters['jabatan_nama_list'] = $names;
         }
       }
 
@@ -173,7 +158,6 @@ class Back_Laporan_Absen extends CI_Controller
     try {
       $filter_type   = $this->input->get('filter_type');
       $karyawan_id   = $this->input->get('karyawan_id');
-      $jabatan_id    = $this->input->get('jabatan_id');
       $filters       = [];
       $tanggal_mulai = '';
       $tanggal_selesai = '';
@@ -206,25 +190,13 @@ class Back_Laporan_Absen extends CI_Controller
       if ($karyawan_id) {
         $filters['karyawan_id'] = $karyawan_id;
       }
-      if ($jabatan_id) {
-        $this->load->model('M_Jabatan');
-        $ids = array_filter(array_map('trim', explode(',', $jabatan_id)));
-        if (count($ids) === 1) {
-          $jab = $this->M_Jabatan->get_by_id($ids[0]);
-          if ($jab && isset($jab['jabatan'])) {
-            $filters['jabatan_nama'] = $jab['jabatan'];
-          }
-        } else {
-          $jabatan_names = [];
-          foreach ($ids as $id) {
-            $jab = $this->M_Jabatan->get_by_id($id);
-            if ($jab && isset($jab['jabatan'])) {
-              $jabatan_names[] = $jab['jabatan'];
-            }
-          }
-          if (!empty($jabatan_names)) {
-            $filters['jabatan_nama_list'] = $jabatan_names;
-          }
+      $jabatan_val = $this->input->get('jabatan_nama');
+      if ($jabatan_val) {
+        $names = array_values(array_filter(array_map('trim', explode(',', $jabatan_val))));
+        if (count($names) === 1) {
+          $filters['jabatan_nama'] = $names[0];
+        } else if (count($names) > 1) {
+          $filters['jabatan_nama_list'] = $names;
         }
       }
 
@@ -616,6 +588,10 @@ class Back_Laporan_Absen extends CI_Controller
           $jam_pulang = date('H:i', strtotime($rec['jam_scan_pulang']));
         }
 
+        $menit_telat = 0;
+        if ($status_label === 'telat' && !empty($rec['durasi_keterlambatan'])) {
+          $menit_telat = (int) $rec['durasi_keterlambatan'];
+        }
         $entry = [
           'karyawan_id' => $kid,
           'nama'        => $karyawan['nama'],
@@ -624,6 +600,7 @@ class Back_Laporan_Absen extends CI_Controller
           'jam_masuk'   => $jam_masuk,
           'jam_pulang'  => $jam_pulang,
           'status'      => $status_label,
+          'menit_telat' => $menit_telat,
           'kategori'    => $kat,
           'keterangan'  => $rec['keterangan'] ?? '',
         ];
@@ -718,15 +695,21 @@ class Back_Laporan_Absen extends CI_Controller
       }
 
       $entry = [
-        'karyawan_id' => $rec['karyawan_id'],
-        'nama'        => $rec['nama_karyawan'],
-        'nip'         => $rec['nik'],
-        'jabatan'     => $jabatan,
-        'jam_masuk'   => $jam_masuk,
-        'jam_pulang'  => $jam_pulang,
-        'status'      => $status_label,
-        'kategori'    => $kat,
-        'menit_telat' => $menit_telat,
+        'karyawan_id'        => $rec['karyawan_id'],
+        'nama'               => $rec['nama_karyawan'],
+        'nip'                => $rec['nik'],
+        'jabatan'            => $jabatan,
+        'jam_masuk'          => $jam_masuk,
+        'jam_pulang'         => $jam_pulang,
+        'durasi_kerja'       => (int)($rec['durasi_kerja'] ?? 0),
+        'status'             => $status_label,
+        'kategori'           => $kat,
+        'menit_telat'        => $menit_telat,
+        'keterangan'         => $rec['keterangan_lengkap'] ?? ($rec['keterangan'] ?? ''),
+        'alasan_backup'      => $rec['alasan_backup'] ?? '',
+        'shift'              => $rec['shift'] ?? '',
+        'jam_jadwal_masuk'   => !empty($rec['jam_masuk'])  ? substr($rec['jam_masuk'],  0, 5) : '',
+        'jam_jadwal_pulang'  => !empty($rec['jam_pulang']) ? substr($rec['jam_pulang'], 0, 5) : '',
       ];
 
       if (!isset($by_jabatan[$jabatan])) {
@@ -750,6 +733,147 @@ class Back_Laporan_Absen extends CI_Controller
       'tanggal' => $tanggal,
       'total'   => count($map),
       'data'    => $result,
+    ]);
+  }
+
+  /**
+   * API Pivot Laporan Absensi – untuk tampilan web matrix (mirip format Excel)
+   * Returns data grouped by jabatan → karyawan → per-date records
+   */
+  public function api_laporan_pivot()
+  {
+    header('Content-Type: application/json');
+
+    $dari    = $this->input->get('dari')    ?: date('Y-m-d', strtotime('monday this week'));
+    $sampai  = $this->input->get('sampai')  ?: date('Y-m-d', strtotime('sunday this week'));
+
+    // Clamp range to max 62 days to protect performance
+    $dayDiff = (int) round((strtotime($sampai) - strtotime($dari)) / 86400);
+    if ($dayDiff > 62) {
+      $sampai = date('Y-m-d', strtotime($dari . ' +62 days'));
+    }
+
+    $filters = [
+      'tanggal_mulai'   => $dari,
+      'tanggal_selesai' => $sampai,
+    ];
+
+    // Fetch absensi + cuti
+    $data      = $this->M_Absen->get_absensi($filters);
+    $cuti_data = $this->M_Cuti->get_approved_cuti_for_attendance($filters);
+
+    $attendance_index = [];
+    foreach ($data as $rec) {
+      $attendance_index[$rec['karyawan_id'] . '_' . $rec['tanggal']] = true;
+    }
+    foreach ($cuti_data as $rec) {
+      if (!isset($attendance_index[$rec['karyawan_id'] . '_' . $rec['tanggal']])) {
+        $data[] = $rec;
+      }
+    }
+
+    // Build date range array
+    $dates  = [];
+    $cursor = strtotime($dari);
+    $end_ts = strtotime($sampai);
+    while ($cursor <= $end_ts) {
+      $dates[] = date('Y-m-d', $cursor);
+      $cursor  = strtotime('+1 day', $cursor);
+    }
+
+    // Group by employee → date → kategori
+    $grouped = [];
+    foreach ($data as $row) {
+      $kid = $row['karyawan_id'] ?? $row['nama_karyawan'];
+      if (!isset($grouped[$kid])) {
+        $grouped[$kid] = [
+          'karyawan_id' => $row['karyawan_id'] ?? null,
+          'nama'        => $row['nama_karyawan'] ?? '-',
+          'nip'         => $row['nik'] ?? '-',
+          'jabatan'     => $row['nama_jabatan'] ?? '-',
+          'records'     => [],
+        ];
+      }
+
+      $tgl = $row['tanggal'] ?? null;
+      if (!$tgl) continue;
+
+      if (!isset($grouped[$kid]['records'][$tgl])) {
+        $grouped[$kid]['records'][$tgl] = ['regular' => null, 'backup' => null, 'ot' => null];
+      }
+
+      $kat        = strtolower($row['kategori_absen'] ?? 'normal');
+      $status_keh = strtolower($row['status_kehadiran'] ?? 'hadir');
+
+      // Normalize status
+      if ($kat === 'cuti')       $status = 'cuti';
+      elseif ($kat === 'ijin')   $status = 'ijin';
+      elseif ($kat === 'sakit')  $status = 'sakit';
+      elseif ($status_keh === 'telat') $status = 'telat';
+      else                       $status = 'hadir';
+
+      $jam_masuk  = !empty($row['jam_scan_masuk'])  ? date('H:i', strtotime($row['jam_scan_masuk']))  : '-';
+      $jam_pulang = !empty($row['jam_scan_pulang']) ? date('H:i', strtotime($row['jam_scan_pulang'])) : '-';
+
+      $entry = [
+        'jam_masuk'    => $jam_masuk,
+        'jam_pulang'   => $jam_pulang,
+        'status'       => $status,
+        'menit_telat'  => (int) ($row['durasi_keterlambatan'] ?? 0),
+        'durasi_kerja' => (int) ($row['durasi_kerja'] ?? 0),
+        'keterangan'   => $row['keterangan_lengkap'] ?? $row['keterangan'] ?? '',
+        'nama_diganti' => $row['nama_karyawan_diganti'] ?? '',
+        'alasan_backup' => $row['alasan_backup'] ?? '',
+      ];
+
+      if ($kat === 'backup') {
+        $grouped[$kid]['records'][$tgl]['backup'] = $entry;
+      } elseif (in_array($kat, ['lembur', 'overtime'])) {
+        $grouped[$kid]['records'][$tgl]['ot'] = $entry;
+      } else {
+        $grouped[$kid]['records'][$tgl]['regular'] = $entry;
+      }
+    }
+
+    // Sort by jabatan A-Z then nama A-Z
+    uasort($grouped, function ($a, $b) {
+      $j = strcmp($a['jabatan'], $b['jabatan']);
+      return $j !== 0 ? $j : strcmp($a['nama'], $b['nama']);
+    });
+
+    // Compute per-employee totals & group by jabatan
+    $by_jabatan = [];
+    foreach ($grouped as $emp) {
+      $total = ['regular' => 0, 'telat' => 0, 'backup' => 0, 'ot' => 0];
+      foreach ($dates as $d) {
+        $recs = $emp['records'][$d] ?? [];
+        if (!empty($recs['regular'])) {
+          $total['regular']++;
+          if (($recs['regular']['status'] ?? '') === 'telat') $total['telat']++;
+        }
+        if (!empty($recs['backup'])) $total['backup']++;
+        if (!empty($recs['ot']))     $total['ot']++;
+      }
+      $emp['total'] = $total;
+
+      $jab = $emp['jabatan'];
+      if (!isset($by_jabatan[$jab])) {
+        $by_jabatan[$jab] = ['jabatan' => $jab, 'karyawan' => []];
+      }
+      $by_jabatan[$jab]['karyawan'][] = $emp;
+    }
+
+    // Week number (week of month for first date)
+    $firstDate = new DateTime($dari);
+    $weekNum   = (int) ceil((int) $firstDate->format('j') / 7);
+
+    echo json_encode([
+      'status'   => 'success',
+      'week_num' => $weekNum,
+      'dari'     => $dari,
+      'sampai'   => $sampai,
+      'dates'    => $dates,
+      'data'     => array_values($by_jabatan),
     ]);
   }
 

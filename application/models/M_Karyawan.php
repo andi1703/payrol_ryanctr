@@ -176,6 +176,55 @@ class M_Karyawan extends CI_Model
     return $this->get_all();
   }
 
+  /**
+   * Get ALL karyawan including inactive (for management page)
+   */
+  public function getAllKaryawanWithStatus()
+  {
+    try {
+      $this->db->select('k.id as karyawan_id, k.*');
+      $this->db->from($this->table . ' k');
+
+      if ($this->db->table_exists('tb_lokasi')) {
+        $this->db->select('l.nama_lokasi', false);
+        $this->db->join('tb_lokasi l', 'k.lokasi_id = l.lokasi_id', 'left');
+      }
+
+      // No active filter — show all including resign
+      $this->db->order_by('k.active', 'DESC'); // Active first
+      $this->db->order_by('k.nama', 'ASC');
+
+      return $this->db->get()->result_array();
+    } catch (Exception $e) {
+      log_message('error', 'M_Karyawan getAllKaryawanWithStatus error: ' . $e->getMessage());
+      return [];
+    }
+  }
+
+  /**
+   * Get karyawan by id regardless of active status
+   */
+  public function get_by_id_any($id)
+  {
+    return $this->db->get_where($this->table, ['id' => $id])->row_array();
+  }
+
+  /**
+   * Toggle active status Y <-> N
+   */
+  public function toggleStatus($id)
+  {
+    try {
+      $current = $this->get_by_id_any($id);
+      if (!$current) return false;
+      $new_status = ($current['active'] == 'Y') ? 'N' : 'Y';
+      return $this->db->update($this->table, ['active' => $new_status], ['id' => $id]);
+    } catch (Exception $e) {
+      log_message('error', 'M_Karyawan toggleStatus error: ' . $e->getMessage());
+      return false;
+    }
+  }
+
   public function getKaryawanById($id)
   {
     return $this->get_by_id($id);

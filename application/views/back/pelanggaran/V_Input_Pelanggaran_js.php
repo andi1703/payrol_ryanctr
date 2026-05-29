@@ -4,6 +4,9 @@
   let dtTable;
   let _karyawanList = [];
   let _kategoriList = [];
+  let _allRows = [];
+  let _activeDetailKaryawanId = null;
+  let _shouldReopenDetail = false;
 
   // ── Modal helpers ─────────────────────────────────────────────────────────
   function showModal(id) {
@@ -71,6 +74,13 @@
     });
 
     $('#fKaryawan').on('change', load_data);
+
+    // Saat detail modal ditutup manual (bukan via alur edit/tambah)
+    $('#modal-detail-pelanggaran').on('hidden.bs.modal', function() {
+      if (!_shouldReopenDetail) {
+        _activeDetailKaryawanId = null;
+      }
+    });
   });
 
   // ── Load dropdown data ────────────────────────────────────────────────────
@@ -187,64 +197,84 @@
           $('#datatable').DataTable().destroy();
         }
 
-        const rows = res.data || [];
-        let html = '';
-        if (rows.length > 0) {
-          rows.forEach(function(p, i) {
-            const warna = p.warna || '#e2e8f0';
-            const r = parseInt(warna.slice(1, 3), 16) || 200;
-            const g = parseInt(warna.slice(3, 5), 16) || 200;
-            const b = parseInt(warna.slice(5, 7), 16) || 200;
-            const bright = (r * 299 + g * 587 + b * 114) / 1000;
-            const txtClr = bright > 128 ? '#333' : '#fff';
+        _allRows = res.data || [];
 
-            const tgl = p.tanggal ? new Date(p.tanggal).toLocaleDateString('id-ID', {
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric'
-            }) : '-';
-            const nominal = parseFloat(p.nominal).toLocaleString('id-ID');
-            const ket = p.keterangan ? escHtml(p.keterangan) : '<span class="text-muted">-</span>';
+        // Grup per karyawan
+        var grouped = {};
+        _allRows.forEach(function(p) {
+          if (!grouped[p.karyawan_id]) {
+            grouped[p.karyawan_id] = {
+              karyawan_id: p.karyawan_id,
+              nama: p.nama_karyawan,
+              nip: p.nip,
+              jabatan: p.jabatan,
+              count: 0,
+              total: 0
+            };
+          }
+          grouped[p.karyawan_id].count++;
+          grouped[p.karyawan_id].total += parseFloat(p.nominal || 0);
+        });
 
-            html += `
-              <tr>
-                <td class="text-center">${i+1}</td>
-                <td>
-                  <div class="fw-bold">${escHtml(p.nama_karyawan || '-')}</div>
-                  <small class="text-muted">${escHtml(p.jabatan || '')}${p.nip ? ' · ' + escHtml(p.nip) : ''}</small>
-                </td>
-                <td>${tgl}</td>
-                <td>
-                  <span class="color-badge" style="background:${warna};color:${txtClr};">
-                    ${escHtml(p.nama_kategori || '-')}
-                  </span>
-                </td>
-                <td class="text-wrap small">${ket}</td>
-                <td class="text-end fw-bold text-danger">Rp ${nominal}</td>
-                <td class="text-center">
-                  <div class="btn-group">
-                    <button class="btn btn-sm btn-warning" onclick="edit_data(${p.id})" title="Edit">
-                      <i class="ri-edit-line"></i>
-                    </button>
-                    <button class="btn btn-sm btn-danger" onclick="hapus_data(${p.id}, '${escHtml(p.nama_karyawan)}')" title="Hapus">
-                      <i class="ri-delete-bin-line"></i>
-                    </button>
-                  </div>
-                </td>
-              </tr>`;
+        var groupArr = Object.values(grouped).sort(function(a, b) {
+          var ja = (a.jabatan || '').toLowerCase();
+          var jb = (b.jabatan || '').toLowerCase();
+          if (ja < jb) return -1;
+          if (ja > jb) return 1;
+          var na = (a.nama || '').toLowerCase();
+          var nb = (b.nama || '').toLowerCase();
+          return na < nb ? -1 : 1;
+        });
+
+        var html = '';
+        if (groupArr.length > 0) {
+          groupArr.forEach(function(g, i) {
+            html += '<tr>' +
+              '<td class="text-center">' + (i + 1) + '</td>' +
+              '<td>' +
+              '<div class="td-nama">' + escHtml(g.nama || '-') + '</div>' +
+              (g.nip ? '<div class="td-sub">' + escHtml(g.nip) + '</div>' : '') +
+              '</td>' +
+              '<td class="small">' + escHtml(g.jabatan || '-') + '</td>' +
+              '<td class="text-center" data-order="' + g.count + '">' +
+              '<span class="badge rounded-pill bg-danger px-3">' + g.count + ' pelanggaran</span>' +
+              '</td>' +
+              '<td class="text-end td-nominal" data-order="' + g.total + '">' +
+              'Rp ' + g.total.toLocaleString('id-ID') +
+              '</td>' +
+              '<td class="text-center">' +
+              '<button class="btn btn-sm" style="background:#1a1a2e;color:#fff;border-radius:7px;font-size:12px;padding:5px 14px;" ' +
+              'onclick="lihat_detail(' + g.karyawan_id + ')">' +
+              '<i class="ri-eye-line me-1"></i>Detail' +
+              '</button>' +
+              '</td>' +
+              '</tr>';
           });
         } else {
-          html = '<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada data pelanggaran</td></tr>';
+          html = '<tr><td colspan="6" class="text-center text-muted py-4">Tidak ada data pelanggaran</td></tr>';
         }
 
         $('#show_data_pelanggaran').html(html);
 
         dtTable = $('#datatable').DataTable({
           order: [
-            [2, 'desc'],
+            [2, 'asc'],
             [1, 'asc']
           ],
           pageLength: 25,
+          columnDefs: [{
+              orderable: false,
+              targets: [0, 5]
+            },
+            {
+              type: 'num',
+              targets: [3, 4]
+            },
+          ],
+          rowCallback: function(row, data, index) {
+            var info = this.api().page.info();
+            $('td:eq(0)', row).html(info.start + index + 1);
+          },
           language: {
             search: 'Cari:',
             lengthMenu: 'Tampilkan _MENU_ data',
@@ -261,14 +291,27 @@
           }
         });
 
-        // summary
-        if (rows.length > 0) {
-          const totalNominal = rows.reduce((s, p) => s + parseFloat(p.nominal || 0), 0);
-          $('#sumTotal').text(rows.length + ' data');
+        // Summary
+        if (groupArr.length > 0) {
+          var totalNominal = _allRows.reduce(function(s, p) {
+            return s + parseFloat(p.nominal || 0);
+          }, 0);
+          $('#sumTotal').text(groupArr.length + ' karyawan · ' + _allRows.length + ' data');
           $('#sumNominal').text('Rp ' + totalNominal.toLocaleString('id-ID'));
           $('#summaryRow').removeClass('d-none');
         } else {
           $('#summaryRow').addClass('d-none');
+        }
+
+        // Refresh detail modal jika masih aktif
+        if (_activeDetailKaryawanId !== null) {
+          render_detail_modal(_activeDetailKaryawanId);
+          if (_shouldReopenDetail) {
+            _shouldReopenDetail = false;
+            setTimeout(function() {
+              showModal('modal-detail-pelanggaran');
+            }, 200);
+          }
         }
       },
       error: function() {
@@ -286,34 +329,42 @@
 
   // ── Edit ──────────────────────────────────────────────────────────────────
   function edit_data(id) {
-    $.ajax({
-      url: BASE + 'Back_Pelanggaran/get_by_id',
-      type: 'POST',
-      data: {
-        id: id
-      },
-      dataType: 'json',
-      success: function(res) {
-        if (res.status !== 'success') {
-          Swal.fire('Error!', res.message, 'error');
-          return;
+    var delay = 0;
+    if (_activeDetailKaryawanId !== null) {
+      _shouldReopenDetail = true;
+      hideModal('modal-detail-pelanggaran');
+      delay = 350;
+    }
+    setTimeout(function() {
+      $.ajax({
+        url: BASE + 'Back_Pelanggaran/get_by_id',
+        type: 'POST',
+        data: {
+          id: id
+        },
+        dataType: 'json',
+        success: function(res) {
+          if (res.status !== 'success') {
+            Swal.fire('Error!', res.message, 'error');
+            return;
+          }
+          const d = res.data;
+          resetForm();
+          $('#ipId').val(d.id);
+          $('#ipStat').val('edit');
+          $('#ipKaryawanId').val(d.karyawan_id);
+          $('#ipTanggal').val(d.tanggal);
+          $('#ipKategoriId').val(d.kategori_id).trigger('change');
+          if (d.is_custom == 1) $('#ipNominal').val(d.nominal);
+          $('#ipKeterangan').val(d.keterangan || '');
+          $('#modalInputTitle').text('Edit Pelanggaran');
+          showModal('modal-input-pelanggaran');
+        },
+        error: function() {
+          Swal.fire('Error!', 'Gagal memuat data', 'error');
         }
-        const d = res.data;
-        resetForm();
-        $('#ipId').val(d.id);
-        $('#ipStat').val('edit');
-        $('#ipKaryawanId').val(d.karyawan_id);
-        $('#ipTanggal').val(d.tanggal);
-        $('#ipKategoriId').val(d.kategori_id).trigger('change');
-        if (d.is_custom == 1) $('#ipNominal').val(d.nominal);
-        $('#ipKeterangan').val(d.keterangan || '');
-        $('#modalInputTitle').text('Edit Pelanggaran');
-        showModal('modal-input-pelanggaran');
-      },
-      error: function() {
-        Swal.fire('Error!', 'Gagal memuat data', 'error');
-      }
-    });
+      });
+    }, delay);
   }
 
   // ── Kategori change → show/hide nominal ──────────────────────────────────
@@ -341,6 +392,7 @@
     e.preventDefault();
     const $btn = $('#btnIpSimpan');
     $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...');
+    var savedTanggal = $('#ipTanggal').val();
 
     $.ajax({
       url: BASE + 'Back_Pelanggaran/save_data',
@@ -351,6 +403,11 @@
         $btn.prop('disabled', false).html('<i class="bx bx-save me-1"></i>Simpan');
         if (res.status === 'success') {
           hideModal('modal-input-pelanggaran');
+          // Expand filter range jika tanggal yang disimpan di luar range saat ini
+          if (savedTanggal) {
+            if (savedTanggal < $('#fTglAwal').val()) $('#fTglAwal').val(savedTanggal);
+            if (savedTanggal > $('#fTglAkhir').val()) $('#fTglAkhir').val(savedTanggal);
+          }
           Swal.fire({
             icon: 'success',
             title: 'Berhasil!',
@@ -358,6 +415,7 @@
             timer: 1800,
             showConfirmButton: false
           });
+          if (_activeDetailKaryawanId !== null) _shouldReopenDetail = true;
           load_data();
         } else {
           Swal.fire('Gagal!', res.message, 'error');
@@ -412,6 +470,83 @@
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
+  function lihat_detail(karyawan_id) {
+    _activeDetailKaryawanId = karyawan_id;
+    render_detail_modal(karyawan_id);
+    showModal('modal-detail-pelanggaran');
+  }
+
+  function render_detail_modal(karyawan_id) {
+    var rows = _allRows.filter(function(r) {
+      return String(r.karyawan_id) === String(karyawan_id);
+    });
+    var kInfo = rows.length > 0 ? rows[0] : null;
+    if (kInfo) {
+      $('#detailKaryawanNama').text(kInfo.nama_karyawan || '-');
+      $('#detailKaryawanInfo').text(
+        (kInfo.nip ? kInfo.nip + '  ·  ' : '') + (kInfo.jabatan || '')
+      );
+    }
+    $('#btnTambahDariDetail').attr('data-kid', karyawan_id);
+
+    var sorted = rows.slice().sort(function(a, b) {
+      return new Date(b.tanggal) - new Date(a.tanggal);
+    });
+    var html = '';
+    var totalNominal = 0;
+
+    sorted.forEach(function(p, i) {
+      totalNominal += parseFloat(p.nominal || 0);
+      var warna = p.warna || '#e2e8f0';
+      var rv = parseInt(warna.slice(1, 3), 16) || 200;
+      var gv = parseInt(warna.slice(3, 5), 16) || 200;
+      var bv = parseInt(warna.slice(5, 7), 16) || 200;
+      var bright = (rv * 299 + gv * 587 + bv * 114) / 1000;
+      var txtClr = bright > 128 ? '#333' : '#fff';
+      var tgl = p.tanggal ? new Date(p.tanggal).toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      }) : '-';
+      var ket = p.keterangan ? escHtml(p.keterangan) : '<span class="text-muted">-</span>';
+
+      html +=
+        '<tr>' +
+        '<td class="text-center text-muted">' + (i + 1) + '</td>' +
+        '<td class="small">' + tgl + '</td>' +
+        '<td><span class="color-badge" style="background:' + warna + ';color:' + txtClr + ';font-size:11px;">' +
+        escHtml(p.nama_kategori || '-') + '</span></td>' +
+        '<td class="small text-muted" style="max-width:200px;word-break:break-word;">' + ket + '</td>' +
+        '<td class="text-end fw-bold text-danger small">Rp ' + parseFloat(p.nominal).toLocaleString('id-ID') + '</td>' +
+        '<td class="text-center">' +
+        '<div class="aksi-grup">' +
+        '<button class="aksi-btn aksi-edit" onclick="edit_data(' + p.id + ')" title="Edit"><i class="ri-edit-line"></i></button>' +
+        '<button class="aksi-btn aksi-hapus" onclick="hapus_data(' + p.id + ', \'' + escHtml(p.nama_karyawan || '') + '\')" title="Hapus"><i class="ri-delete-bin-line"></i></button>' +
+        '</div>' +
+        '</td>' +
+        '</tr>';
+    });
+
+    if (!html) {
+      html = '<tr><td colspan="6" class="text-center text-muted py-4"><i class="bx bx-check-circle text-success me-1"></i>Tidak ada catatan pelanggaran</td></tr>';
+    }
+    $('#tbodyDetail').html(html);
+    $('#detailTotal').text(rows.length);
+    $('#detailNominalTotal').text('Rp ' + totalNominal.toLocaleString('id-ID'));
+  }
+
+  function tambah_dari_detail() {
+    var karyawan_id = $('#btnTambahDariDetail').attr('data-kid');
+    _shouldReopenDetail = true;
+    hideModal('modal-detail-pelanggaran');
+    resetForm();
+    if (karyawan_id) $('#ipKaryawanId').val(karyawan_id);
+    $('#modalInputTitle').text('Tambah Pelanggaran');
+    setTimeout(function() {
+      showModal('modal-input-pelanggaran');
+    }, 350);
+  }
+
   function resetForm() {
     $('#formInputPelanggaran')[0].reset();
     $('#ipId').val('');

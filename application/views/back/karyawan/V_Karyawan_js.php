@@ -655,6 +655,112 @@
     if ($('#foto-preview').length) $('#foto-preview').hide();
   }
 
+  // ==================== TOGGLE STATUS AKTIF / RESIGN ====================
+
+  function toggleStatus(id, checkbox) {
+    const nama = $(checkbox).closest('tr').find('.nama-karyawan').text().trim() || 'karyawan ini';
+    const willDeactivate = !checkbox.checked; // user unchecked = will set resign
+
+    Swal.fire({
+      title: willDeactivate ? 'Nonaktifkan Karyawan?' : 'Aktifkan Kembali?',
+      html: willDeactivate ?
+        '<b>' + nama + '</b> akan ditandai sebagai <b>Resign / Nonaktif</b>.<br>Data tetap tersimpan dan bisa diaktifkan kembali kapan saja.' :
+        '<b>' + nama + '</b> akan diaktifkan kembali.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: willDeactivate ? '#dc2626' : '#16a34a',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: willDeactivate ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan',
+      cancelButtonText: 'Batal'
+    }).then(function(result) {
+      if (result.isConfirmed) {
+        $.ajax({
+          url: '<?php echo base_url("Back_Karyawan/toggle_status"); ?>',
+          type: 'POST',
+          data: {
+            id: id
+          },
+          dataType: 'json',
+          success: function(response) {
+            if (response.status === 'success') {
+              const newStatus = response.new_status;
+              const $tr = $(checkbox).closest('tr');
+
+              // Update row visual
+              if (newStatus === 'N') {
+                $tr.addClass('row-resign').attr('data-status', 'nonaktif');
+                $tr.find('.nama-karyawan').siblings('.badge-resign').remove();
+                $tr.find('.nama-karyawan').after('<span class="badge-resign">RESIGN</span>');
+              } else {
+                $tr.removeClass('row-resign').attr('data-status', 'aktif');
+                $tr.find('.badge-resign').remove();
+              }
+
+              // Sync checkbox state
+              checkbox.checked = (newStatus === 'Y');
+              $(checkbox).closest('label').attr('title', newStatus === 'Y' ?
+                'Klik untuk nonaktifkan (Resign)' :
+                'Klik untuk aktifkan kembali');
+
+              // Re-apply current filter
+              const activeTab = $('.filter-tab.active').data('filter') || 'semua';
+              applyFilterKaryawan(activeTab);
+
+              Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: response.message,
+                timer: 1800,
+                showConfirmButton: false
+              });
+            } else {
+              // Revert checkbox
+              checkbox.checked = !checkbox.checked;
+              Swal.fire('Error!', response.message, 'error');
+            }
+          },
+          error: function() {
+            checkbox.checked = !checkbox.checked;
+            Swal.fire('Error!', 'Gagal mengubah status karyawan', 'error');
+          }
+        });
+      } else {
+        // User cancelled — revert checkbox
+        checkbox.checked = !checkbox.checked;
+      }
+    });
+  }
+
+  // ==================== FILTER TABS (Semua / Aktif / Nonaktif) ====================
+
+  function filterKaryawan(filter, btn) {
+    // Update active tab
+    $('.filter-tab').removeClass('active');
+    $(btn).addClass('active').data('filter', filter);
+    applyFilterKaryawan(filter);
+  }
+
+  function applyFilterKaryawan(filter) {
+    $('#datatable tbody tr').each(function() {
+      const status = $(this).attr('data-status'); // 'aktif' | 'nonaktif'
+      if (filter === 'semua') {
+        $(this).show();
+      } else if (filter === 'aktif') {
+        $(this).toggle(status === 'aktif');
+      } else if (filter === 'nonaktif') {
+        $(this).toggle(status === 'nonaktif');
+      }
+    });
+  }
+
+  // Store filter on button for re-use
+  $(document).ready(function() {
+    $('.filter-tab').each(function() {
+      $(this).data('filter', $(this).text().trim().toLowerCase() === 'semua' ? 'semua' :
+        $(this).text().trim().toLowerCase() === 'aktif' ? 'aktif' : 'nonaktif');
+    });
+  });
+
   // ==================== IMPORT EXCEL FUNCTIONS ====================
   let importData = [];
 

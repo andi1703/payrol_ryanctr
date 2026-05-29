@@ -70,16 +70,16 @@
             html += `
               <tr>
                 <td class="text-center">${index + 1}</td>
-                <td>${formatTanggal(row.tanggal_mulai)}</td>
-                <td>${formatTanggal(row.tanggal_selesai)}</td>
-                <td>${row.nama_cuti || '-'}</td>
-                <td>${row.keterangan || '-'}</td>
+                <td class="td-tgl-mulai">${formatTanggal(row.tanggal_mulai)}</td>
+                <td class="td-tgl-selesai">${formatTanggal(row.tanggal_selesai)}</td>
+                <td class="td-nama">${row.nama_cuti || '-'}</td>
+                <td class="td-ket">${row.keterangan || '-'}</td>
                 <td class="text-center">
-                  <div class="btn-group">
-                    <button class="btn btn-sm btn-warning" onclick="edit_data(${row.id})" title="Edit">
+                  <div class="aksi-grup">
+                    <button class="aksi-btn aksi-edit" onclick="edit_data(${row.id})" title="Edit">
                       <i class="ri-edit-line"></i>
                     </button>
-                    <button class="btn btn-sm btn-danger" onclick="hapus_data(${row.id})" title="Hapus">
+                    <button class="aksi-btn aksi-hapus" onclick="hapus_data(${row.id})" title="Hapus">
                       <i class="ri-delete-bin-line"></i>
                     </button>
                   </div>
@@ -98,6 +98,14 @@
             [1, 'desc']
           ],
           pageLength: 25,
+          columnDefs: [{
+            orderable: false,
+            targets: 0
+          }],
+          rowCallback: function(row, data, index) {
+            var info = this.api().page.info();
+            $('td:eq(0)', row).html(info.start + index + 1);
+          },
           language: {
             search: "Cari:",
             lengthMenu: "Tampilkan _MENU_ data per halaman",

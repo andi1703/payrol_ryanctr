@@ -5,7 +5,7 @@
 
         <div class="modal-header bg-danger text-white">
           <h5 class="modal-title" id="modalInputTitle">Tambah Pelanggaran</h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
         </div>
 
         <div class="modal-body">
@@ -53,7 +53,7 @@
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-light" data-dismiss="modal">Batal</button>
           <button type="submit" class="btn btn-danger" id="btnIpSimpan">
             <i class="bx bx-save me-1"></i>Simpan
           </button>

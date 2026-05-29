@@ -61,11 +61,11 @@
                 <td class="text-center">${index + 1}</td>
                 <td>${row.jabatan || '-'}</td>
                 <td class="text-center">
-                  <div class="btn-group">
-                    <button class="btn btn-sm btn-warning" onclick="edit_data(${row.id})" title="Edit">
+                  <div class="aksi-grup">
+                    <button class="aksi-btn aksi-edit" onclick="edit_data(${row.id})" title="Edit">
                       <i class="ri-edit-line"></i>
                     </button>
-                    <button class="btn btn-sm btn-danger" onclick="hapus_data(${row.id})" title="Hapus">
+                    <button class="aksi-btn aksi-hapus" onclick="hapus_data(${row.id})" title="Hapus">
                       <i class="ri-delete-bin-line"></i>
                     </button>
                   </div>

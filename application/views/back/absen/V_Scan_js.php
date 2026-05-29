@@ -184,7 +184,7 @@
         var confirmSection = document.getElementById('scanConfirmSection');
         if (confirmSection) confirmSection.style.display = 'block';
 
-        // Fetch precheck and show inline badge (no popup)
+        // Fetch precheck and show inline badge (no popup badge scan jam keterangan masuk)
         var precheckBadge = document.getElementById('precheckBadge');
         if (precheckBadge && currentKaryawanId) {
           precheckBadge.innerHTML = '';
@@ -738,11 +738,22 @@
    */
   function showScanToast(type, opts) {
     playScanSound(type === 'checkin_late' ? 'late' : (type === 'checkout' ? 'checkout' : 'success'));
+
+    // Reset state & restart scanner immediately (don't wait for popup to close)
+    currentKaryawanId = null;
+    currentKaryawanData = null;
+    $('#hasilScan').removeClass('show');
+    $('#btnProses').prop('disabled', false).html('<i class="bx bx-check-circle"></i> Check-In');
+    setTimeout(function() {
+      startScanner();
+    }, 300);
+
     Swal.fire({
       html: buildScanCard(type, opts),
-      timer: 5000,
+      timer: 3000,
       timerProgressBar: true,
       showConfirmButton: false,
+      allowOutsideClick: true,
       padding: '20px 16px 24px',
       width: '340px',
       background: '#fff',
@@ -750,13 +761,6 @@
         popup: 'scan-result-card'
       }
     });
-    setTimeout(function() {
-      currentKaryawanId = null;
-      currentKaryawanData = null;
-      $('#hasilScan').removeClass('show');
-      $('#btnProses').prop('disabled', false).html('<i class="bx bx-check-circle"></i> Check-In');
-      startScanner();
-    }, 5200);
   }
 
   /**
@@ -1846,12 +1850,9 @@
 
     if (kategoriAbsen === 'backup') {
       const karyawanYangDiganti = $('#selectBackupKaryawan').val();
-      if (!karyawanYangDiganti) {
-        Swal.fire('Peringatan', 'Pilih karyawan yang tidak masuk terlebih dahulu!', 'warning');
-        $('#btnProses').prop('disabled', false).html('<i class="bx bx-check-circle"></i> Check-In');
-        return;
+      if (karyawanYangDiganti) {
+        formData.backup_untuk_karyawan_id = karyawanYangDiganti;
       }
-      formData.backup_untuk_karyawan_id = karyawanYangDiganti;
       formData.alasan_backup = 'Backup'; // Default alasan
     }
 

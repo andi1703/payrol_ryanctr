@@ -14,6 +14,10 @@ class M_Kasbon extends CI_Model
     $this->db->join('tb_karyawan kar', 'k.id_karyawan = kar.id', 'left');
     if (!empty($filter['status']))      $this->db->where('k.status', $filter['status']);
     if (!empty($filter['id_karyawan'])) $this->db->where('k.id_karyawan', $filter['id_karyawan']);
+    if (!empty($filter['jabatan'])) {
+      $jabatanArr = array_filter(array_map('trim', explode(',', $filter['jabatan'])));
+      if (!empty($jabatanArr)) $this->db->where_in('kar.jabatan', $jabatanArr);
+    }
     if (!empty($filter['periode']))     $this->db->where("DATE_FORMAT(k.tanggal,'%Y-%m')", $filter['periode']);
     $this->db->order_by('k.id', 'DESC');
     return $this->db->get()->result_array();
@@ -43,8 +47,11 @@ class M_Kasbon extends CI_Model
       } else {
         $data['cicilan'] = 0;
       }
+    } elseif ($tenor >= 999 || $tenor <= 0) {
+      // Open-ended: cicilan bebas, dibayar via modal bayar
+      $data['cicilan'] = 0;
     } else {
-      $data['cicilan'] = $tenor > 0 ? round($jumlah / $tenor) : $jumlah;
+      $data['cicilan'] = round($jumlah / $tenor);
     }
 
     $data['sisa']        = $jumlah;
@@ -92,22 +99,34 @@ class M_Kasbon extends CI_Model
 
   // ── Proses Cicilan (saat Generate Gaji) ───────────────────
   // $periode: YYYY-MM untuk bulanan, YYYY-MM-DD (Senin) untuk mingguan
-  public function proses_cicilan($id_karyawan, $periode, $created_by = null)
+  public function proses_cicilan($id_karyawan, $periode, $created_by = null, $nominal_override = null)
   {
     $kasbon = $this->get_aktif_by_karyawan($id_karyawan);
     if (!$kasbon) return false;
 
-    $cicilan_ke   = ($kasbon['tenor'] - $kasbon['sisa_termin']) + 1;
+    // Hitung cicilan_ke dari jumlah log yang sudah ada (open-ended friendly)
+    $log_count = $this->db->where('id_kasbon', $kasbon['id'])->count_all_results($this->tLog);
+    $cicilan_ke = $log_count + 1;
 
-    // Tentukan nominal: manual pakai cicilan_detail, auto pakai cicilan rata
-    $nominal = (float)$kasbon['cicilan'];
-    if (!empty($kasbon['mode_cicilan']) && $kasbon['mode_cicilan'] === 'manual' && !empty($kasbon['cicilan_detail'])) {
+    // Tentukan nominal: override (dari modal bayar) > manual detail > auto rata
+    if ($nominal_override !== null && $nominal_override > 0) {
+      $nominal = (float)$nominal_override;
+    } elseif (!empty($kasbon['mode_cicilan']) && $kasbon['mode_cicilan'] === 'manual' && !empty($kasbon['cicilan_detail'])) {
       $detail = json_decode($kasbon['cicilan_detail'], true);
-      if (is_array($detail) && isset($detail[$cicilan_ke - 1])) {
-        $item    = $detail[$cicilan_ke - 1];
+      $idx    = $cicilan_ke - 1;
+      if (is_array($detail) && isset($detail[$idx])) {
+        $item    = $detail[$idx];
         $nominal = is_array($item) ? (float)($item['nominal'] ?? (float)$kasbon['cicilan']) : (float)$item;
+      } else {
+        $nominal = (float)$kasbon['cicilan'];
       }
+    } else {
+      $nominal = (float)$kasbon['cicilan'];
     }
+
+    // Jangan melebihi sisa
+    $nominal = min($nominal, (float)$kasbon['sisa']);
+    if ($nominal <= 0) return false;
 
     $sisa_setelah = max($kasbon['sisa'] - $nominal, 0);
 
@@ -122,13 +141,14 @@ class M_Kasbon extends CI_Model
       'created_by'   => $created_by,
     ]);
 
-    // Update master
+    // Update master — lunas saat sisa = 0 (open-ended) atau sisa_termin = 0 (tenor fixed)
     $new_sisa_termin = max($kasbon['sisa_termin'] - 1, 0);
+    $is_lunas = ($sisa_setelah <= 0) || ($kasbon['tenor'] < 999 && $new_sisa_termin <= 0);
     $this->db->where('id', $kasbon['id']);
     $this->db->update($this->tKasbon, [
       'sisa'        => $sisa_setelah,
       'sisa_termin' => $new_sisa_termin,
-      'status'      => $new_sisa_termin <= 0 ? 'lunas' : 'aktif',
+      'status'      => $is_lunas ? 'lunas' : 'aktif',
       'updated_at'  => date('Y-m-d H:i:s'),
     ]);
 

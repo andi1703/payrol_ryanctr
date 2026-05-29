@@ -28,6 +28,11 @@
 		text-align: center;
 	}
 
+	/* Sidebar tetap fixed saat mode collapse/minimize */
+	body.vertical-collpsed .vertical-menu {
+		position: fixed !important;
+	}
+
 	.datepicker {
 		border: 1px solid #f8f9fa;
 		padding: 8px;

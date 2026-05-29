@@ -51,23 +51,21 @@
         if (rows && rows.length > 0) {
           rows.forEach(function(k, i) {
             const nominalText = k.is_custom == 1 ?
-              '<span class="badge bg-info badge-custom">Custom</span>' :
-              'Rp ' + parseFloat(k.nominal).toLocaleString('id-ID');
+              '<span class="badge-nominal-cust">Custom</span>' :
+              '<span class="td-nominal">Rp ' + parseFloat(k.nominal).toLocaleString('id-ID') + '</span>';
 
             const statusBadge = k.aktif === 'Y' ?
-              '<span class="badge bg-success badge-custom">Aktif</span>' :
-              '<span class="badge bg-danger badge-custom">Non-aktif</span>';
+              '<span class="badge-aktif">Aktif</span>' :
+              '<span class="badge-nonaktif">Non-aktif</span>';
 
             const customBadge = k.is_custom == 1 ?
-              '<span class="badge bg-warning text-dark badge-custom">Ya</span>' :
-              '<span class="badge bg-light text-dark border badge-custom">Tidak</span>';
+              '<span class="badge-custom-ya">Ya</span>' :
+              '<span class="badge-custom-tdk">Tidak</span>';
 
             html += `
               <tr>
                 <td class="text-center">${i + 1}</td>
-                <td>
-                  <strong>${k.nama_kategori}</strong>
-                </td>
+                <td class="td-nama">${k.nama_kategori}</td>
                 <td class="text-center">
                   <span class="color-preview" style="background:${k.warna}" title="${k.warna}"></span>
                 </td>
@@ -78,11 +76,11 @@
                 <td class="text-center">${customBadge}</td>
                 <td class="text-center">${statusBadge}</td>
                 <td class="text-center">
-                  <div class="btn-group">
-                    <button class="btn btn-sm btn-warning" onclick="edit_data(${k.id})" title="Edit">
+                  <div class="aksi-grup">
+                    <button class="aksi-btn aksi-edit" onclick="edit_data(${k.id})" title="Edit">
                       <i class="ri-edit-line"></i>
                     </button>
-                    <button class="btn btn-sm btn-danger" onclick="hapus_data(${k.id}, '${escHtml(k.nama_kategori)}')" title="Hapus">
+                    <button class="aksi-btn aksi-hapus" onclick="hapus_data(${k.id}, '${escHtml(k.nama_kategori)}')" title="Hapus">
                       <i class="ri-delete-bin-line"></i>
                     </button>
                   </div>
@@ -99,6 +97,14 @@
             [1, 'asc']
           ],
           pageLength: 25,
+          columnDefs: [{
+            orderable: false,
+            targets: 0
+          }],
+          rowCallback: function(row, data, index) {
+            var info = this.api().page.info();
+            $('td:eq(0)', row).html(info.start + index + 1);
+          },
           language: {
             search: 'Cari:',
             lengthMenu: 'Tampilkan _MENU_ data',

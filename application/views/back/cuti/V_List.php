@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -11,171 +11,185 @@
   <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
   <style>
-    /* Modern Page Styling */
     body {
       background: #f5f7fb;
     }
 
-    /* Filter Section - Modern Design */
+    /* ── Filter (inside card) ──────────────────────────── */
     .filter-section {
-      background: linear-gradient(135deg, #ffffff 0%, #f9fafb 100%);
-      padding: 30px;
-      border-radius: 15px;
-      margin-bottom: 30px;
-      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+      background: #f8fafc;
+      padding: 14px 18px;
+      border-radius: 0;
+      margin-bottom: 0;
+      box-shadow: none;
       border: none;
+      border-bottom: 1.5px solid #f1f3f5;
       position: relative;
-      overflow: hidden;
     }
 
     .filter-section::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 4px;
-      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      display: none;
     }
 
     .filter-section .form-label {
       color: #374151;
-      font-size: 14px;
+      font-size: 12px;
       font-weight: 600;
-      margin-bottom: 10px;
+      margin-bottom: 4px;
       display: block;
       width: 100%;
+    }
+
+    .filter-section .form-label i {
+      color: #0891b2;
+      margin-right: 3px;
     }
 
     .filter-section .form-control,
     .filter-section .form-select {
-      border-radius: 10px;
-      border: 2px solid #e5e7eb;
-      padding: 12px 18px;
-      font-size: 14px;
-      transition: all 0.3s;
-      background: #ffffff;
-      display: block;
+      border-radius: 7px;
+      border: 1.5px solid #e5e7eb;
+      padding: 6px 12px;
+      font-size: 13px;
+      background: #fff;
       width: 100%;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+      transition: border-color .2s;
     }
 
     .filter-section .form-control:focus,
     .filter-section .form-select:focus {
-      border-color: #667eea;
-      box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
-      background: #ffffff;
+      border-color: #0891b2;
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, .1);
       outline: none;
     }
 
     .filter-actions {
-      margin-top: 25px;
-      padding-top: 25px;
-      border-top: 2px solid #f3f4f6;
+      margin-top: 10px;
+      padding-top: 0;
+      border-top: none;
     }
 
-    .filter-actions .btn {
-      padding: 12px 30px;
-      font-weight: 600;
-      border-radius: 10px;
-      transition: all 0.3s;
-      font-size: 14px;
-      border: none;
-    }
-
-    .filter-actions .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    }
-
-    .filter-row {
-      margin-bottom: 15px;
-    }
-
-    /* Icon styling in labels */
-    .filter-section .form-label i {
-      opacity: 0.7;
-      color: #667eea;
-      margin-right: 2px;
-    }
-
-    /* Select2 Custom Styling */
+    /* ── Select2 ─────────────────────────────────────── */
     .select2-container--default .select2-selection--single {
-      border: 2px solid #e5e7eb;
-      border-radius: 10px;
-      height: 48px;
-      padding: 5px 15px;
-      transition: all 0.3s;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      height: 40px;
+      padding: 3px 12px;
     }
 
     .select2-container--default .select2-selection--single .select2-selection__rendered {
-      line-height: 36px;
+      line-height: 32px;
       color: #374151;
       font-size: 14px;
     }
 
     .select2-container--default .select2-selection--single .select2-selection__arrow {
-      height: 46px;
+      height: 38px;
     }
 
     .select2-container--default.select2-container--focus .select2-selection--single {
-      border-color: #667eea;
-      box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+      border-color: #0891b2;
+      box-shadow: 0 0 0 3px rgba(8, 145, 178, .1);
     }
 
     .select2-dropdown {
-      border: 2px solid #e5e7eb;
-      border-radius: 10px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
     }
 
     .select2-search--dropdown .select2-search__field {
-      border: 2px solid #e5e7eb;
-      border-radius: 8px;
-      padding: 10px 15px;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 8px 12px;
       font-size: 14px;
     }
 
-    .select2-search--dropdown .select2-search__field:focus {
-      border-color: #667eea;
-      outline: none;
-    }
-
     .select2-results__option {
-      padding: 12px 15px;
+      padding: 9px 12px;
       font-size: 14px;
     }
 
     .select2-results__option--highlighted {
-      background-color: #667eea !important;
-      color: white;
+      background-color: #0891b2 !important;
     }
 
     .select2-container {
       width: 100% !important;
     }
 
-    /* Card Improvements */
-    .card {
-      border: none;
-      border-radius: 15px;
-      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
-      transition: all 0.3s ease;
-    }
-
-    .card:hover {
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
-    }
-
-    /* Button Improvements */
+    /* ── Buttons ─────────────────────────────────────── */
     .btn {
       border-radius: 8px;
       font-weight: 600;
-      transition: all 0.3s ease;
+      transition: all .2s ease;
+    }
+
+    .btn-primary {
+      background: #1a1a2e;
+      border: none;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #2d2d4e;
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      color: #334155;
+    }
+
+    .btn-secondary:hover {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .btn-success {
+      background: #059669;
+      border: none;
+      color: #fff;
+    }
+
+    .btn-success:hover {
+      background: #047857;
+    }
+
+    .btn-warning {
+      background: #d97706;
+      border: none;
+      color: #fff;
+    }
+
+    .btn-warning:hover {
+      background: #b45309;
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      border: none;
+      color: #fff;
+    }
+
+    .btn-danger:hover {
+      background: #b91c1c;
+    }
+
+    .btn-info {
+      background: #0891b2;
+      border: none;
+      color: #fff;
+    }
+
+    .btn-info:hover {
+      background: #0e7490;
     }
 
     .btn-sm {
-      padding: 6px 14px;
+      padding: 5px 13px;
       font-size: 13px;
     }
 
@@ -184,86 +198,20 @@
     }
 
     .btn-group .btn:first-child {
-      border-radius: 8px 0 0 8px;
+      border-radius: 7px 0 0 7px;
     }
 
     .btn-group .btn:last-child {
-      border-radius: 0 8px 8px 0;
+      border-radius: 0 7px 7px 0;
     }
 
-    .btn-primary {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      border: none;
-      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
-    }
-
-    .btn-success {
-      background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
-      border: none;
-    }
-
-    .btn-warning {
-      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
-      border: none;
-      color: white;
-    }
-
-    .btn-danger {
-      background: linear-gradient(135deg, #ef4444 0%, #f87171 100%);
-      border: none;
-    }
-
-    .btn-info {
-      background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
-      border: none;
-    }
-
-    /* Page Title */
-    .page-title-box h4 {
-      font-weight: 700;
-      color: #1f2937;
-      font-size: 24px;
-    }
-
-    /* Better spacing for form elements */
-    .filter-section .mb-3 {
-      margin-bottom: 1rem !important;
-    }
-
-    @media (min-width: 992px) {
-      .filter-section .mb-3 {
-        margin-bottom: 0 !important;
-      }
-    }
-
-    /* Responsive adjustments */
-    @media (max-width: 768px) {
-      .filter-section {
-        padding: 20px 15px;
-      }
-
-      .filter-actions .btn {
-        width: 100%;
-        margin: 5px 0 !important;
-      }
-
-      .filter-section .form-label {
-        font-size: 12px;
-      }
-    }
-
-    /* Modern Summary Cards */
+    /* ── Summary Cards ───────────────────────────────── */
     .summary-card {
       border: none;
-      border-radius: 15px;
-      transition: all 0.3s ease;
+      border-radius: 12px;
       overflow: hidden;
       position: relative;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, .07);
     }
 
     .summary-card::before {
@@ -272,115 +220,130 @@
       top: 0;
       left: 0;
       right: 0;
-      height: 5px;
-      background: linear-gradient(90deg, var(--card-color-start), var(--card-color-end));
+      height: 4px;
     }
 
-    .summary-card:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    .summary-card.card-green::before {
+      background: #059669;
+    }
+
+    .summary-card.card-yellow::before {
+      background: #d97706;
+    }
+
+    .summary-card.card-blue::before {
+      background: #0891b2;
+    }
+
+    .summary-card.card-red::before {
+      background: #dc2626;
     }
 
     .summary-card.card-green {
-      --card-color-start: #10b981;
-      --card-color-end: #34d399;
-      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+      background: #f0fdf4;
     }
 
     .summary-card.card-yellow {
-      --card-color-start: #f59e0b;
-      --card-color-end: #fbbf24;
-      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      background: #fffbeb;
     }
 
     .summary-card.card-blue {
-      --card-color-start: #3b82f6;
-      --card-color-end: #60a5fa;
-      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      background: #f0f9ff;
     }
 
     .summary-card.card-red {
-      --card-color-start: #ef4444;
-      --card-color-end: #f87171;
-      background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+      background: #fff5f5;
     }
 
     .summary-card .summary-icon {
-      font-size: 48px;
-      opacity: 0.15;
+      font-size: 44px;
+      opacity: .12;
       position: absolute;
-      right: 15px;
+      right: 14px;
       top: 50%;
       transform: translateY(-50%);
     }
 
     .summary-card h3 {
-      font-size: 36px;
+      font-size: 34px;
       font-weight: 800;
       margin-bottom: 0;
-      letter-spacing: -0.5px;
     }
 
     .summary-card p {
-      font-size: 14px;
-      color: #6b7280;
-      margin-bottom: 5px;
-      font-weight: 600;
+      font-size: 13px;
+      color: #475569;
+      margin-bottom: 4px;
+      font-weight: 700;
     }
 
     .summary-card small {
       font-size: 12px;
-      color: #9ca3af;
+      color: #94a3b8;
       font-weight: 500;
     }
 
-    /* Modern Data Section Header */
+    .card-green h3 {
+      color: #059669;
+    }
+
+    .card-yellow h3 {
+      color: #d97706;
+    }
+
+    .card-blue h3 {
+      color: #0891b2;
+    }
+
+    .card-red h3 {
+      color: #dc2626;
+    }
+
+    /* ── Data Table Card ─────────────────────────────── */
+    .card {
+      border: none;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, .07);
+    }
+
     .data-header {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: white;
-      padding: 20px 25px;
-      border-radius: 15px 15px 0 0;
+      background: #1a1a2e;
+      color: #fff;
+      padding: 16px 22px;
+      border-radius: 12px 12px 0 0;
       margin: -1px -1px 0 -1px;
-      box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
     }
 
     .data-header h5 {
       margin: 0;
       font-weight: 700;
-      font-size: 18px;
+      font-size: 16px;
       display: flex;
       align-items: center;
+      color: #fff;
     }
 
-    .data-header h5 i {
-      font-size: 24px;
-      margin-right: 10px;
-    }
-
-    .data-tabs {
-      display: inline-flex;
-      gap: 10px;
-      margin-left: 20px;
-    }
-
-    .data-tab {
-      background: rgba(255, 255, 255, 0.15);
-      padding: 8px 20px;
+    .btn-kelola-cb {
+      background: #d97706;
+      color: #fff;
+      border: none;
       border-radius: 8px;
-      font-size: 14px;
-      cursor: pointer;
-      transition: all 0.3s;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-    }
-
-    .data-tab.active {
-      background: white;
-      color: #667eea;
+      font-size: 13px;
       font-weight: 700;
-      border-color: white;
+      padding: 6px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background .15s;
     }
 
-    /* Modern Table Styling */
+    .btn-kelola-cb:hover {
+      background: #b45309;
+      color: #fff;
+    }
+
+    /* ── Table ───────────────────────────────────────── */
     .table-responsive {
       width: 100%;
       overflow-x: auto;
@@ -392,168 +355,84 @@
     }
 
     #tableCuti thead th {
-      background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%);
-      color: #374151;
+      background: #1a1a2e;
+      color: rgba(255, 255, 255, .85);
+      font-size: 11px;
       font-weight: 700;
-      font-size: 13px;
-      border-bottom: 3px solid #667eea;
-      padding: 16px 12px;
-      text-align: center;
-      white-space: nowrap;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: .6px;
+      border: none;
+      padding: 11px 12px;
+      white-space: nowrap;
     }
 
     #tableCuti tbody td {
-      padding: 16px 12px;
+      padding: 11px 12px;
       vertical-align: middle;
-      font-size: 14px;
-      border-bottom: 1px solid #f3f4f6;
-      background: white;
-    }
-
-    #tableCuti tbody tr {
-      transition: all 0.2s ease;
-    }
-
-    #tableCuti tbody tr:hover {
-      background: linear-gradient(135deg, #fefefe 0%, #f9fafb 100%);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-      transform: scale(1.01);
-    }
-
-    /* Improved Badge Styling with Larger Fonts */
-    .badge {
-      padding: 8px 16px;
-      font-weight: 600;
       font-size: 13px;
-      border-radius: 8px;
-      letter-spacing: 0.3px;
-      display: inline-block;
-      line-height: 1.4;
-      color: #ffffff !important;
+      border-bottom: 1px solid #f1f3f5;
+      background: #fff;
+    }
+
+    #tableCuti tbody tr:nth-child(even) td {
+      background: #fafaf8;
+    }
+
+    #tableCuti tbody tr:hover td {
+      background: #f0fdfb;
+    }
+
+    /* ── Badges ──────────────────────────────────────── */
+    .badge {
+      padding: 5px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: #fff !important;
     }
 
     .badge i {
-      color: #ffffff !important;
-      opacity: 0.95;
-    }
-
-    /* Ensure all badge variants have white text */
-    .badge,
-    .badge * {
-      color: #ffffff !important;
+      color: #fff !important;
     }
 
     .badge.bg-primary {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
-      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
-      color: #ffffff !important;
+      background: #4f46e5 !important;
     }
 
     .badge.bg-success {
-      background: linear-gradient(135deg, #10b981 0%, #34d399 100%) !important;
-      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
-      color: #ffffff !important;
+      background: #059669 !important;
     }
 
     .badge.bg-warning {
-      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%) !important;
-      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
-      color: #ffffff !important;
+      background: #d97706 !important;
     }
 
     .badge.bg-danger {
-      background: linear-gradient(135deg, #ef4444 0%, #f87171 100%) !important;
-      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
-      color: #ffffff !important;
+      background: #dc2626 !important;
     }
 
     .badge.bg-info {
-      background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%) !important;
-      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
-      color: #ffffff !important;
+      background: #0891b2 !important;
     }
 
     .badge.bg-secondary {
-      background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%) !important;
-      box-shadow: 0 2px 8px rgba(107, 114, 128, 0.3);
-      color: #ffffff !important;
+      background: #64748b !important;
     }
 
     .badge.bg-dark {
-      background: linear-gradient(135deg, #374151 0%, #4b5563 100%) !important;
-      box-shadow: 0 2px 8px rgba(55, 65, 81, 0.3);
-      color: #ffffff !important;
+      background: #1e293b !important;
     }
 
-    /* Additional Responsive Improvements for Mobile */
-    @media (max-width: 576px) {
-      .summary-card {
-        margin-bottom: 15px;
-      }
-
-      .summary-card h3 {
-        font-size: 28px;
-      }
-
-      .summary-card .summary-icon {
-        font-size: 36px;
-      }
-
-      .data-header h5 {
-        font-size: 15px;
-      }
-
-      .data-header h5 i {
-        font-size: 20px;
-      }
-
-      .data-tabs {
-        display: none;
-      }
-
-      #tableCuti {
-        font-size: 12px;
-      }
-
-      #tableCuti thead th {
-        padding: 12px 8px;
-        font-size: 11px;
-      }
-
-      #tableCuti tbody td {
-        padding: 10px 8px;
-        font-size: 12px;
-      }
-
-      .badge {
-        font-size: 11px !important;
-        padding: 6px 12px !important;
-        color: #ffffff !important;
-      }
-
-      .badge i {
-        color: #ffffff !important;
-      }
-
-      .btn-sm {
-        padding: 5px 10px;
-        font-size: 11px;
-      }
-
-      .btn-group {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-      }
-
-      .btn-group .btn {
-        border-radius: 8px !important;
-      }
+    /* ── Misc ────────────────────────────────────────── */
+    .page-title-box h4 {
+      font-weight: 700;
+      color: #1f2937;
+      font-size: 22px;
     }
 
-    /* Circle Loader Styling */
     #circleLoader {
       margin: 20px auto;
       display: flex;
@@ -561,30 +440,45 @@
       align-items: center;
     }
 
-    #loadingRow td {
-      background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-    }
-
-    /* Loading Animation */
     @keyframes pulse {
 
       0%,
       100% {
-        opacity: 1;
+        opacity: 1
       }
 
       50% {
-        opacity: 0.5;
+        opacity: .5
       }
     }
 
     .loading-pulse {
-      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      animation: pulse 2s cubic-bezier(.4, 0, .6, 1) infinite;
     }
 
-    /* Smooth transitions */
-    * {
-      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+    @media (max-width: 576px) {
+      .summary-card h3 {
+        font-size: 26px;
+      }
+
+      .summary-card .summary-icon {
+        font-size: 34px;
+      }
+
+      #tableCuti thead th {
+        padding: 9px 8px;
+        font-size: 10px;
+      }
+
+      #tableCuti tbody td {
+        padding: 9px 8px;
+        font-size: 12px;
+      }
+
+      .badge {
+        font-size: 11px !important;
+        padding: 4px 9px !important;
+      }
     }
   </style>
 </head>
@@ -606,9 +500,9 @@
               <div class="page-title-box d-sm-flex align-items-center justify-content-between">
                 <div>
                   <h4 class="mb-sm-0 font-size-18">
-                    <i class="bx bx-calendar-check me-2" style="color: #667eea;"></i>Kelola Cuti Karyawan
+                    <i class="bx bx-calendar-check me-2" style="color:#0891b2;"></i>Kelola Cuti Karyawan
                   </h4>
-                  <p class="text-muted mb-0 mt-1" style="font-size: 14px;">
+                  <p class="text-muted mb-0 mt-1" style="font-size:14px;">
                     <i class="bx bx-info-circle me-1"></i>Kelola dan monitor pengajuan cuti karyawan
                   </p>
                 </div>
@@ -617,82 +511,6 @@
                     <li class="breadcrumb-item"><a href="<?php echo base_url('dashboard'); ?>">Dashboard</a></li>
                     <li class="breadcrumb-item active">Kelola Cuti</li>
                   </ol>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Filter Row -->
-          <div class="row">
-            <div class="col-12">
-              <div class="filter-section">
-                <div class="d-flex align-items-center justify-content-between mb-4">
-                  <h6 class="mb-0" style="color: #374151; font-weight: 700; font-size: 16px;">
-                    <i class="bx bx-filter-alt me-2" style="color: #667eea; font-size: 20px;"></i>
-                    Filter Laporan Pengajuan Cuti
-                  </h6>
-                  <small class="text-muted">
-                    <i class="bx bx-calendar me-1"></i>Berdasarkan periode
-                  </small>
-                </div>
-                <div class="row filter-row">
-                  <div class="col-lg-3 col-md-6 mb-3">
-                    <label class="form-label">
-                      <i class="bx bx-check-circle me-1"></i> Status Approval
-                    </label>
-                    <select class="form-select" id="filterStatus">
-                      <option value="">Semua Status</option>
-                      <option value="pending">Pending</option>
-                      <option value="approved">Approved</option>
-                      <option value="rejected">Rejected</option>
-                    </select>
-                  </div>
-
-                  <div class="col-lg-3 col-md-6 mb-3">
-                    <label class="form-label">
-                      <i class="bx bx-calendar me-1"></i> Tahun
-                    </label>
-                    <select class="form-select" id="filterTahun">
-                      <option value="">Semua Tahun</option>
-                      <?php for ($y = date('Y'); $y >= date('Y') - 2; $y--) : ?>
-                        <option value="<?php echo $y; ?>" <?php echo ($y == date('Y')) ? 'selected' : ''; ?>><?php echo $y; ?></option>
-                      <?php endfor; ?>
-                    </select>
-                  </div>
-
-                  <div class="col-lg-3 col-md-6 mb-3">
-                    <label class="form-label">
-                      <i class="bx bx-calendar-event me-1"></i> Bulan
-                    </label>
-                    <select class="form-select" id="filterBulan">
-                      <option value="">Semua Bulan</option>
-                      <option value="01">Januari</option>
-                      <option value="02">Februari</option>
-                      <option value="03">Maret</option>
-                      <option value="04">April</option>
-                      <option value="05">Mei</option>
-                      <option value="06">Juni</option>
-                      <option value="07">Juli</option>
-                      <option value="08">Agustus</option>
-                      <option value="09">September</option>
-                      <option value="10">Oktober</option>
-                      <option value="11">November</option>
-                      <option value="12">Desember</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="row filter-actions">
-                  <div class="col-12">
-                    <button type="button" class="btn btn-primary btn-sm" id="btnFilter">
-                      <i class="bx bx-search-alt me-1"></i> Tampilkan Data
-                    </button>
-
-                    <button type="button" class="btn btn-secondary btn-sm" id="btnResetFilter">
-                      <i class="bx bx me-1"></i> Reset Filter
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>
@@ -742,65 +560,91 @@
             </div>
           </div>
 
-          <!-- Table -->
+          <!-- Two-Panel Cuti Layout -->
           <div class="row">
             <div class="col-12">
-              <div class="card border-0 shadow-sm">
+              <div class="card border-0 shadow-sm" style="border-radius:14px;overflow:hidden;">
                 <div class="data-header d-flex align-items-center justify-content-between">
-                  <h5 style="color: #ffffff;"><i class="bx bx-list-ul me-2"></i> Data Pengajuan Cuti</h5>
-                  <button type="button" class="btn btn-warning btn-sm fw-bold" onclick="showModalCutiBersama()" style="border-radius:10px;color:#1e293b;">
-                    <i class="bx bx-group me-1"></i> Kelola Cuti Bersama
+                  <h5><i class="bx bx-list-ul me-2"></i> Data Pengajuan Cuti</h5>
+                  <button type="button" class="btn-kelola-cb" onclick="showModalCutiBersama()">
+                    <i class="bx bx-group"></i> Kelola Cuti Bersama
                   </button>
                 </div>
-                <div class="card-body">
-                  <!-- Per Page + Search Info Bar -->
-                  <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                      <label class="mb-0 text-muted" style="font-size:14px;white-space:nowrap;">Tampilkan</label>
-                      <select id="perPageSelect" class="form-select form-select-sm" style="width:75px;border-radius:8px;font-size:14px;">
-                        <option value="10">10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
-                        <option value="100">100</option>
-                      </select>
-                      <label class="mb-0 text-muted" style="font-size:14px;white-space:nowrap;">entri</label>
+
+                <div class="card-body p-0">
+                  <div class="d-flex" style="min-height:580px;">
+
+                    <!-- ── LEFT PANEL ── -->
+                    <div id="panelKiri" style="flex:1;min-width:0;border-right:1.5px solid #f1f5f9;display:flex;flex-direction:column;">
+
+                      <!-- Search + Filter Controls -->
+                      <div style="padding:14px 16px 10px;border-bottom:1px solid #f1f5f9;">
+                        <div style="display:flex;align-items:center;background:#fff;border:1.5px solid #e5e7eb;border-radius:10px;overflow:hidden;margin-bottom:10px;">
+                          <span style="padding:0 10px;color:#94a3b8;"><i class="bx bx-search" style="font-size:16px;"></i></span>
+                          <input type="text" id="searchKaryawan" placeholder="Cari nama atau NIP..." oninput="filterEmployeeList()" style="border:none;outline:none;width:100%;padding:8px 8px 8px 0;font-size:13px;color:#374151;">
+                        </div>
+                        <!-- Jabatan chips -->
+                        <div id="jabatanChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+                        <!-- Year + Status filter + Reload -->
+                        <div style="display:flex;gap:8px;align-items:center;">
+                          <select id="filterTahun" onchange="loadCutiData()" style="border:1.5px solid #e5e7eb;border-radius:8px;font-size:12px;padding:4px 8px;color:#374151;background:#fff;flex:1;">
+                            <?php for ($y = date('Y'); $y >= date('Y') - 2; $y--) : ?>
+                              <option value="<?php echo $y; ?>" <?php echo ($y == date('Y')) ? 'selected' : ''; ?>><?php echo $y; ?></option>
+                            <?php endfor; ?>
+                            <option value="">Semua Tahun</option>
+                          </select>
+                          <select id="filterStatus" onchange="loadCutiData()" style="border:1.5px solid #e5e7eb;border-radius:8px;font-size:12px;padding:4px 8px;color:#374151;background:#fff;flex:1;">
+                            <option value="">Semua Status</option>
+                            <option value="pending">Pending</option>
+                            <option value="approved">Approved</option>
+                            <option value="rejected">Rejected</option>
+                          </select>
+                          <select id="filterBulan" onchange="loadCutiData()" style="border:1.5px solid #e5e7eb;border-radius:8px;font-size:12px;padding:4px 8px;color:#374151;background:#fff;flex:1;">
+                            <option value="">Semua Bulan</option>
+                            <option value="01">Jan</option>
+                            <option value="02">Feb</option>
+                            <option value="03">Mar</option>
+                            <option value="04">Apr</option>
+                            <option value="05">Mei</option>
+                            <option value="06">Jun</option>
+                            <option value="07">Jul</option>
+                            <option value="08">Agu</option>
+                            <option value="09">Sep</option>
+                            <option value="10">Okt</option>
+                            <option value="11">Nov</option>
+                            <option value="12">Des</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <!-- Column Labels -->
+                      <div style="display:flex;align-items:center;padding:7px 16px;background:#f8fafc;border-bottom:1px solid #f1f5f9;">
+                        <div style="flex:1;font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:.7px;text-transform:uppercase;">KARYAWAN</div>
+                        <div style="width:120px;font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:.7px;text-transform:uppercase;text-align:center;">PENGGUNAAN KUOTA</div>
+                        <div style="width:96px;font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:.7px;text-transform:uppercase;">CUTI TERAKHIR</div>
+                        <div style="width:24px;"></div>
+                      </div>
+
+                      <!-- Employee List -->
+                      <div id="employeeListWrap" style="flex:1;overflow-y:auto;">
+                        <div id="loadingEmp" class="text-center py-5">
+                          <div class="spinner-border spinner-border-sm text-primary"></div>
+                          <div class="text-muted mt-2" style="font-size:13px;">Memuat data...</div>
+                        </div>
+                        <div id="employeeList"></div>
+                      </div>
                     </div>
-                    <div id="tableInfoText" class="text-muted" style="font-size:13px;"></div>
-                  </div>
 
-                  <div class="table-responsive">
-                    <table class="table align-middle table-hover mb-0" id="tableCuti">
-                      <thead>
-                        <tr>
-                          <th>No</th>
-                          <th>Nama Karyawan</th>
-                          <th>Status</th>
-                          <th style="min-width: 150px;">Tanggal Mulai</th>
-                          <th style="min-width: 150px;">Tanggal Selesai</th>
-                          <th>Jumlah Hari</th>
-                          <th>Jenis</th>
-                          <th style="min-width: 200px;">Karyawan Pengganti</th>
-                          <th style="min-width: 200px;">Keterangan</th>
-                          <th>Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody id="cutiTableBody">
-                        <tr id="loadingRow">
-                          <td colspan="10" class="text-center py-5">
-                            <div id="circleLoader"></div>
-                            <p class="mt-3 text-muted" style="font-size: 14px; font-weight: 500;">Memuat data cuti...</p>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
+                    <!-- ── RIGHT PANEL ── -->
+                    <div id="panelKanan" style="flex:1;overflow-y:auto;min-width:0;border-left:none;">
+                      <div id="rightPanelContent" style="padding:24px;min-height:400px;display:flex;align-items:center;justify-content:center;">
+                        <div style="text-align:center;color:#cbd5e1;">
+                          <i class="bx bx-user-circle" style="font-size:52px;display:block;margin-bottom:10px;"></i>
+                          <div style="font-size:14px;font-weight:500;">Pilih karyawan untuk melihat detail</div>
+                        </div>
+                      </div>
+                    </div>
 
-                  <!-- Pagination Controls -->
-                  <div class="d-flex align-items-center justify-content-between mt-3 flex-wrap gap-2">
-                    <div id="paginationInfoBottom" class="text-muted" style="font-size:13px;"></div>
-                    <nav>
-                      <ul class="pagination pagination-sm mb-0" id="paginationControls" style="gap:4px;"></ul>
-                    </nav>
                   </div>
                 </div>
               </div>
@@ -816,15 +660,16 @@
 
   <!-- Modal Detail Cuti -->
   <div class="modal fade" id="modalDetailCuti" tabindex="-1" aria-labelledby="modalDetailCutiLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title" id="modalDetailCutiLabel">
-            <i class="bx bx-info-circle"></i> Detail Pengajuan Cuti
-          </h5>
+    <div class="modal-dialog" style="max-width:560px;">
+      <div class="modal-content" style="border-radius:16px;border:none;overflow:hidden;">
+        <div class="modal-header border-0 pb-2" style="background:#fff;">
+          <div class="d-flex align-items-center gap-2">
+            <div style="width:4px;height:22px;background:#6366f1;border-radius:2px;"></div>
+            <h5 class="modal-title fw-bold mb-0" id="modalDetailCutiLabel" style="font-size:16px;color:#1e293b;">Detail Pengajuan Cuti</h5>
+          </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close" onclick="$('#modalDetailCuti').modal('hide')"></button>
         </div>
-        <div class="modal-body" id="modalDetailBody">
+        <div class="modal-body pt-1" id="modalDetailBody">
           <!-- Content will be loaded dynamically -->
         </div>
       </div>
@@ -866,7 +711,7 @@
   <div class="modal fade" id="modalCutiBersama" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
       <div class="modal-content">
-        <div class="modal-header text-white" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+        <div class="modal-header text-white" style="background:#d97706;">
           <h5 class="modal-title fw-bold">
             <i class="bx bx-group me-2"></i>Kelola Cuti Bersama
           </h5>

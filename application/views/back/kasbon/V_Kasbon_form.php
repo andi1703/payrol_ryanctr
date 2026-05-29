@@ -6,28 +6,54 @@
   $this->load->view('back_partial/head-css'); ?>
   <link href="<?php echo base_url('assets_back/libs/sweetalert2/sweetalert2.min.css'); ?>" rel="stylesheet" />
   <style>
-    .preview-table th {
-      background: #f1f5f9;
-      font-size: 12px;
+    .form-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #f1f5f9;
     }
 
-    .preview-table td {
+    .form-label {
       font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 5px;
     }
 
-    #wrap-preview {
-      display: none;
+    .form-control,
+    .form-select {
+      font-size: 13px;
+      border-color: #e2e8f0;
+      border-radius: 6px;
     }
 
-    /* Select2 sejajar dengan form-control Bootstrap */
+    .form-control:focus,
+    .form-select:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, .08);
+    }
+
+    .inp-readonly-result {
+      background: #f8fafc;
+      color: #4f46e5;
+      font-weight: 700;
+      cursor: default;
+    }
+
+    /* Select2 */
     .select2-container .select2-selection--single {
       height: 38px !important;
-      border: 1px solid #ced4da;
-      border-radius: 4px;
+      border: 1px solid #e2e8f0 !important;
+      border-radius: 6px !important;
     }
 
     .select2-container .select2-selection--single .select2-selection__rendered {
       line-height: 36px !important;
+      font-size: 13px;
       padding-left: 12px;
     }
 
@@ -35,9 +61,74 @@
       height: 36px !important;
     }
 
-    /* Sembunyikan search box untuk dropdown pilihan tetap (jenis cicilan) */
-    .select2-container--default .select2-search--dropdown {
-      display: block;
+    .select2-container--default.select2-container--focus .select2-selection--single {
+      border-color: #6366f1 !important;
+    }
+
+    /* Mode toggle pills */
+    .mode-toggle {
+      display: flex;
+      gap: 10px;
+    }
+
+    .mode-toggle label {
+      flex: 1;
+      text-align: center;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: #64748b;
+      transition: all .15s;
+      margin: 0;
+    }
+
+    .mode-toggle input[type="radio"] {
+      display: none;
+    }
+
+    .mode-toggle input[type="radio"]:checked+label {
+      border-color: #6366f1;
+      background: #eef2ff;
+      color: #4338ca;
+      font-weight: 700;
+    }
+
+    /* Preview table */
+    .preview-table th {
+      background: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      color: #64748b;
+    }
+
+    .preview-table td {
+      font-size: 12px;
+    }
+
+    #wrap-preview {
+      display: none;
+    }
+
+    .card-form {
+      border: none;
+      box-shadow: 0 1px 8px rgba(0, 0, 0, .07);
+      border-radius: 12px;
+    }
+
+    .card-form .card-header {
+      background: #fff;
+      border-bottom: 1px solid #f1f5f9;
+      border-radius: 12px 12px 0 0 !important;
+      padding: 16px 20px;
+    }
+
+    .card-form .card-body {
+      padding: 20px;
     }
   </style>
 </head>
@@ -68,143 +159,61 @@
             </div>
           </div>
 
-          <div class="row">
-            <div class="col-md-7">
-              <div class="card">
-                <div class="card-header">
-                  <h5 class="card-title mb-0"><i class="bx bx-money me-1"></i>Form Kasbon</h5>
+          <div class="row justify-content-center">
+            <div class="col-lg-6 col-md-8">
+              <div class="card card-form">
+                <div class="card-header d-flex align-items-center gap-2">
+                  <div style="width:32px;height:32px;background:#eef2ff;border-radius:8px;display:flex;align-items:center;justify-content:center">
+                    <i class="bx bx-money" style="color:#4f46e5;font-size:18px"></i>
+                  </div>
+                  <div>
+                    <div class="fw-bold" style="font-size:14px">Form Kasbon</div>
+                    <div class="text-muted" style="font-size:11px">Isi data pinjaman karyawan</div>
+                  </div>
                 </div>
                 <div class="card-body">
-                  <form id="form-kasbon">
+                  <form id="form-kasbon" autocomplete="off">
                     <input type="hidden" id="inp-stat" value="<?php echo isset($kasbon) && $kasbon ? 'edit' : 'add'; ?>">
                     <input type="hidden" id="inp-id" value="<?php echo isset($kasbon) && $kasbon ? $kasbon['id'] : ''; ?>">
+                    <!-- Defaults yang tidak perlu diisi user -->
+                    <input type="hidden" id="inp-jenis-cicilan" value="bulanan">
+                    <input type="hidden" id="inp-tenor" value="999">
+                    <input type="hidden" name="mode_cicilan" value="auto">
+                    <input type="hidden" id="inp-cicilan-detail" value="">
 
                     <div class="mb-3">
-                      <label class="form-label fw-bold">Karyawan <span class="text-danger">*</span></label>
+                      <label class="form-label">Karyawan <span class="text-danger">*</span></label>
                       <select id="inp-karyawan" class="form-select" required>
                         <option value="">-- Pilih Karyawan --</option>
                       </select>
                     </div>
 
                     <div class="mb-3">
-                      <label class="form-label fw-bold">Jenis Cicilan <span class="text-danger">*</span></label>
-                      <select id="inp-jenis-cicilan" class="form-select" required>
-                        <option value="bulanan">Bulanan (Karyawan Tetap/Gaji Bulanan)</option>
-                        <option value="mingguan">Mingguan (Karyawan Harian/Gaji Mingguan)</option>
-                      </select>
-                    </div>
-
-                    <div class="mb-3">
-                      <label class="form-label fw-bold">Tanggal Pinjam <span class="text-danger">*</span></label>
+                      <label class="form-label">Tanggal Pengajuan <span class="text-danger">*</span></label>
                       <input type="date" id="inp-tanggal" class="form-control" value="<?php echo date('Y-m-d'); ?>" required>
                     </div>
 
                     <div class="mb-3">
-                      <label class="form-label fw-bold">Total Pinjaman (Rp) <span class="text-danger">*</span></label>
+                      <label class="form-label">Total Kasbon (Rp) <span class="text-danger">*</span></label>
                       <input type="hidden" id="inp-jumlah" name="jumlah">
-                      <input type="text" id="inp-jumlah-display" class="form-control" placeholder="Rp 0" autocomplete="off" required>
+                      <input type="text" id="inp-jumlah-display" class="form-control" placeholder="Rp 0" required>
                       <small class="text-muted" id="lbl-jumlah"></small>
                     </div>
 
-                    <div class="mb-3">
-                      <label class="form-label fw-bold" id="lbl-tenor">Tenor (Bulan) <span class="text-danger">*</span></label>
-                      <input type="number" id="inp-tenor" class="form-control" placeholder="Contoh: 6" min="1" max="260" required>
-                      <small class="text-muted" id="hint-tenor">Jumlah bulan cicilan</small>
-                    </div>
-
-                    <!-- Mode Cicilan -->
-                    <div class="mb-3" id="wrap-mode-cicilan">
-                      <label class="form-label fw-bold">Mode Cicilan</label>
-                      <div class="d-flex gap-4">
-                        <div class="form-check">
-                          <input class="form-check-input" type="radio" name="mode_cicilan" id="mode-auto" value="auto" checked>
-                          <label class="form-check-label" for="mode-auto">
-                            <i class="bx bx-calculator me-1 text-primary"></i>Auto (rata setiap periode)
-                          </label>
-                        </div>
-                        <div class="form-check">
-                          <input class="form-check-input" type="radio" name="mode_cicilan" id="mode-manual" value="manual">
-                          <label class="form-check-label" for="mode-manual">
-                            <i class="bx bx-edit-alt me-1 text-success"></i>Manual (nominal beda tiap periode)
-                          </label>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Auto: tampilkan cicilan rata -->
-                    <div class="mb-3" id="wrap-cicilan-auto">
-                      <label class="form-label fw-bold" id="lbl-cicilan">Cicilan/Bulan (auto)</label>
-                      <input type="text" id="inp-cicilan" class="form-control bg-light" readonly placeholder="Terisi otomatis">
-                    </div>
-
-                    <!-- Manual: tabel input nominal tiap cicilan -->
-                    <div class="mb-3" id="wrap-cicilan-manual" style="display:none">
-                      <label class="form-label fw-bold">Atur Nominal Cicilan per Periode</label>
-                      <input type="hidden" id="inp-cicilan-detail">
-                      <div class="table-responsive">
-                        <table class="table table-sm table-bordered mb-1" id="tbl-cicilan-manual">
-                          <thead class="table-light">
-                            <tr>
-                              <th style="width:50px">Ke-</th>
-                              <th style="width:170px">Tanggal Jatuh Tempo</th>
-                              <th>Nominal</th>
-                            </tr>
-                          </thead>
-                          <tbody id="tbody-manual"></tbody>
-                          <tfoot>
-                            <tr>
-                              <td colspan="2" class="text-end fw-bold small">Total:</td>
-                              <td>
-                                <span id="lbl-total-manual" class="fw-bold">Rp 0</span>
-                                <br><small class="text-muted">Target: <span id="lbl-target-manual">Rp 0</span></small>
-                                <div id="alert-manual-mismatch" class="text-danger small d-none mt-1">
-                                  <i class="bx bx-error-circle"></i> Total belum sesuai!
-                                </div>
-                              </td>
-                            </tr>
-                          </tfoot>
-                        </table>
-                      </div>
-                    </div>
-
-                    <div class="mb-3">
-                      <label class="form-label fw-bold">Keterangan</label>
-                      <textarea id="inp-keterangan" class="form-control" rows="2" placeholder="Opsional..."></textarea>
+                    <div class="mb-4">
+                      <label class="form-label">Keterangan <small class="text-muted fw-normal">(opsional)</small></label>
+                      <textarea id="inp-keterangan" class="form-control" rows="2" placeholder="Misal: untuk biaya pengobatan..."></textarea>
                     </div>
 
                     <div class="d-flex gap-2">
-                      <button type="button" class="btn btn-primary" onclick="simpan_kasbon()">
+                      <button type="button" class="btn btn-primary px-4" onclick="simpan_kasbon()">
                         <i class="bx bx-save me-1"></i>Simpan
                       </button>
-                      <a href="<?php echo base_url('Back_Kasbon'); ?>" class="btn btn-secondary">
+                      <a href="<?php echo base_url('Back_Kasbon'); ?>" class="btn btn-outline-secondary px-4">
                         <i class="bx bx-arrow-back me-1"></i>Batal
                       </a>
                     </div>
                   </form>
-                </div>
-              </div>
-            </div>
-
-            <!-- Preview Jadwal Cicilan -->
-            <div class="col-md-5">
-              <div id="wrap-preview">
-                <div class="card">
-                  <div class="card-header">
-                    <h5 class="card-title mb-0"><i class="bx bx-calendar me-1"></i>Preview Jadwal Cicilan</h5>
-                  </div>
-                  <div class="card-body p-2">
-                    <table class="table table-sm table-bordered preview-table mb-0" id="tbl-preview">
-                      <thead>
-                        <tr>
-                          <th>Cicilan Ke-</th>
-                          <th>Periode</th>
-                          <th>Nominal</th>
-                          <th>Sisa</th>
-                        </tr>
-                      </thead>
-                      <tbody id="tbody-preview"></tbody>
-                    </table>
-                  </div>
                 </div>
               </div>
             </div>
@@ -221,45 +230,15 @@
 
   <?php if (isset($kasbon) && $kasbon) : ?>
     <script>
-      // Pre-fill form untuk edit
       $(document).ready(function() {
         var d = <?php echo json_encode($kasbon); ?>;
         load_karyawan_options(function() {
           $('#inp-karyawan').val(d.id_karyawan).trigger('change');
         });
-        $('#inp-jenis-cicilan').val(d.jenis_cicilan || 'bulanan').trigger('change');
-        $('#inp-tanggal').val(d.tanggal);
-        // Pre-fill jumlah dengan format
+        $('#inp-tanggal').val(d.tanggal ? d.tanggal.slice(0, 10) : '');
         var rawJumlah = parseFloat(d.jumlah) || 0;
         $('#inp-jumlah').val(rawJumlah);
-        $('#inp-jumlah-display').val(rawJumlah > 0 ? 'Rp ' + rawJumlah.toLocaleString('id-ID') : '').trigger('input');
-        $('#inp-tenor').val(d.tenor).trigger('input');
-        // Pre-fill mode cicilan
-        var mode = d.mode_cicilan || 'auto';
-        if (mode === 'manual' && d.cicilan_detail) {
-          try {
-            var parsedDetail = JSON.parse(d.cicilan_detail);
-            if (Array.isArray(parsedDetail) && parsedDetail.length > 0) {
-              _cicilanManual = [];
-              _cicilanManualDates = [];
-              parsedDetail.forEach(function(item) {
-                if (item !== null && typeof item === 'object') {
-                  _cicilanManual.push(parseInt(item.nominal) || 0);
-                  _cicilanManualDates.push(item.tanggal || '');
-                } else {
-                  // backward compat: format lama berupa angka saja
-                  _cicilanManual.push(parseInt(item) || 0);
-                  _cicilanManualDates.push('');
-                }
-              });
-            }
-          } catch (e) {
-            _cicilanManual = [];
-            _cicilanManualDates = [];
-          }
-          $('#inp-cicilan-detail').val(d.cicilan_detail);
-        }
-        $('input[name="mode_cicilan"][value="' + mode + '"]').prop('checked', true).trigger('change');
+        $('#inp-jumlah-display').val(rawJumlah > 0 ? 'Rp ' + rawJumlah.toLocaleString('id-ID') : '');
         $('#inp-keterangan').val(d.keterangan);
       });
     </script>

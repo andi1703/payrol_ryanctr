@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -10,415 +10,135 @@
   <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
   <style>
-    .filter-section {
-      background: #ffffff;
-      padding: 25px;
-      border-radius: 12px;
-      margin-bottom: 25px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-      border: 1px solid #e1e4e8;
+    /* ── Filter inline (inside table-container) ──────────── */
+    #filterSection {
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px solid #e8ecf0;
+      padding: 12px 16px;
+      margin-bottom: 16px;
     }
 
-    .filter-section .form-label {
-      color: #495057;
+    #filterSection .form-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #374151;
+      margin-bottom: 3px;
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: .4px;
+    }
+
+    #filterSection .form-label i {
+      color: #0891b2;
+    }
+
+    #filterSection .form-control,
+    #filterSection .form-select,
+    #filterSection .input-group-text {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 6px;
       font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 8px;
+      background: #fff;
+      color: #1e293b;
+      height: 34px;
+      padding: 4px 10px;
     }
 
-    .filter-section .form-control,
-    .filter-section .form-select {
-      border-radius: 6px;
-      border: 1px solid #ced4da;
-      padding: 10px 15px;
-      font-size: 14px;
-      transition: all 0.3s;
-      background: #ffffff;
+    #filterSection .form-control:focus,
+    #filterSection .form-select:focus {
+      border-color: #0891b2;
+      box-shadow: 0 0 0 2px rgba(8, 145, 178, .15);
+      outline: none;
     }
 
-    /* Select2 Custom Styling */
+    #filterSection .input-group .form-control {
+      border-right: none;
+      border-radius: 6px 0 0 6px;
+    }
+
+    #filterSection .input-group-text {
+      border-left: none;
+      border-radius: 0 6px 6px 0;
+      background: #f1f5f9;
+      color: #64748b;
+      padding: 4px 9px;
+    }
+
+    /* ── Select2 ────────────────────────────────── */
     .select2-container--default .select2-selection--single {
-      border: 1px solid #ced4da;
+      border: 1.5px solid #e2e8f0;
       border-radius: 6px;
-      height: 42px;
-      padding: 5px 15px;
+      height: 34px;
+      padding: 2px 10px;
     }
 
     .select2-container--default .select2-selection--single .select2-selection__rendered {
-      line-height: 30px;
-      color: #495057;
-      font-size: 14px;
+      line-height: 28px;
+      color: #1e293b;
+      font-size: 13px;
     }
 
     .select2-container--default .select2-selection--single .select2-selection__arrow {
-      height: 40px;
+      height: 32px;
     }
 
     .select2-container--default.select2-container--focus .select2-selection--single {
-      border-color: #667eea;
-      box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.15);
+      border-color: #0891b2;
+      box-shadow: 0 0 0 2px rgba(8, 145, 178, .15);
     }
 
     .select2-dropdown {
-      border: 1px solid #ced4da;
-      border-radius: 6px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
     }
 
     .select2-search--dropdown .select2-search__field {
-      border: 1px solid #ced4da;
-      border-radius: 4px;
-      padding: 8px 12px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 5px;
+      padding: 6px 10px;
+      font-size: 13px;
     }
 
     .select2-results__option {
-      padding: 10px 15px;
-      font-size: 14px;
+      padding: 8px 12px;
+      font-size: 13px;
     }
 
     .select2-results__option--highlighted {
-      background-color: #667eea !important;
+      background-color: #0891b2 !important;
     }
 
     .select2-container {
       width: 100% !important;
     }
 
-    .filter-section .form-control:focus,
-    .filter-section .form-select:focus {
-      border-color: #667eea;
-      box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.15);
-      background: #ffffff;
-    }
-
-    .filter-actions {
-      margin-top: 20px;
-      padding-top: 20px;
-      border-top: 1px solid #e9ecef;
-    }
-
-    .filter-actions .btn {
-      padding: 10px 25px;
-      font-weight: 600;
-      border-radius: 8px;
-      transition: all 0.3s;
-    }
-
-    .filter-actions .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    }
-
-    .filter-row {
-      margin-bottom: 15px;
-    }
-
-    /* Responsive adjustments */
-    @media (max-width: 768px) {
-      .filter-section {
-        padding: 20px 15px;
-      }
-
-      .filter-actions .btn {
-        width: 100%;
-        margin: 5px 0 !important;
-      }
-
-      .filter-section .form-label {
-        font-size: 12px;
-      }
-    }
-
-    /* Icon styling in labels */
-    .filter-section .form-label i {
-      opacity: 0.9;
-    }
-
-    /* Better spacing for form elements */
-    .filter-section .mb-3 {
-      margin-bottom: 1rem !important;
-    }
-
-    @media (min-width: 992px) {
-      .filter-section .mb-3 {
-        margin-bottom: 0 !important;
-      }
-    }
-
-    /* Page title styling */
-    /* .page-title-box {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      padding: 25px;
-      border-radius: 15px;
-      margin-bottom: 20px;
-      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
-    } */
-
-    .page-title-box h4 {
-      color: #292727;
-      font-weight: 700;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-
-    .page-title-box p {
-      color: rgba(255, 255, 255, 0.9);
-      margin-bottom: 0;
-    }
-
-    .page-title-box .breadcrumb {
-      background: rgba(255, 255, 255, 0.15);
-      padding: 8px 15px;
-      border-radius: 8px;
-      margin-bottom: 0;
-    }
-
-    .page-title-box .breadcrumb-item,
-    .page-title-box .breadcrumb-item a {
-      color: #000000;
-      font-weight: 500;
-    }
-
-    .page-title-box .breadcrumb-item.active {
-      color: rgba(0, 0, 0, 0.8);
-    }
-
-    .page-title-box .breadcrumb-item+.breadcrumb-item::before {
-      color: rgba(0, 0, 0, 0.6);
-    }
-
-    .btn-export {
-      margin-right: 5px;
-    }
-
-    .table-container {
-      background: white;
-      border-radius: 15px;
-      padding: 25px;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
-      border: 1px solid #e1e4e8;
-    }
-
-    /* Card styling improvements */
-    .card {
-      border: none;
-      border-radius: 12px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
-    }
-
-    .card-body {
-      position: relative;
-      z-index: 1;
-    }
-
-    /* Pivot Table Styles */
-    #tableAbsensiHarian,
-    #tableAbsensiBulanan {
-      font-size: 11px;
-      border: 2px solid #dee2e6 !important;
-    }
-
-    #tableAbsensiHarian thead th,
-    #tableAbsensiBulanan thead th {
-      font-size: 10px;
-      padding: 10px 6px;
-      vertical-align: middle;
-      text-align: center;
-      white-space: nowrap;
-      border: 1px solid #dee2e6 !important;
-      font-weight: 600;
-    }
-
-    #tableAbsensiHarian tbody td,
-    #tableAbsensiBulanan tbody td {
-      padding: 8px 6px;
-      border: 1px solid #dee2e6 !important;
-      /* font-size removed to allow inline styles from JS to work */
-    }
-
-    /* Header Colors - More Contrast */
-    .bg-info {
-      background-color: #0d6efd !important;
-      color: white !important;
-    }
-
-    .bg-secondary {
-      background-color: #6c757d !important;
-      color: white !important;
-    }
-
-    .bg-success {
-      background-color: #198754 !important;
-      color: white !important;
-    }
-
-    .bg-warning {
-      background-color: #ffc107 !important;
-      color: #000 !important;
-    }
-
-    .bg-danger {
-      background-color: #dc3545 !important;
-      color: white !important;
-    }
-
-    .bg-primary {
-      background-color: #0d6efd !important;
-      color: white !important;
-    }
-
-    /* Cell Background Colors */
-    .cell-regular {
-      background-color: #d1f2eb !important;
-    }
-
-    .cell-backup {
-      background-color: #fff3cd !important;
-    }
-
-    .cell-ot {
-      background-color: #cfe2ff !important;
-    }
-
-    /* Table Dark Header */
-    .table-dark {
-      background-color: #212529 !important;
-      color: white !important;
-    }
-
-    /* Alternating Row Colors */
-    #tableAbsensiHarian tbody tr:nth-child(even),
-    #tableAbsensiBulanan tbody tr:nth-child(even) {
-      background-color: #f8f9fa;
-    }
-
-    #tableAbsensiHarian tbody tr:hover,
-    #tableAbsensiBulanan tbody tr:hover {
-      background-color: #e9ecef;
-      transition: all 0.2s;
-    }
-
-    /* Sticky Columns for Better Scrolling */
-    #tableAbsensiHarian thead th,
-    #tableAbsensiBulanan thead th,
-    #tableAbsensiHarian tbody td,
-    #tableAbsensiBulanan tbody td {
-      position: relative;
-    }
-
-    /* Add shadow to sticky columns */
-    #tableAbsensiHarian thead th[style*="position: sticky"],
-    #tableAbsensiBulanan thead th[style*="position: sticky"],
-    #tableAbsensiHarian tbody td[style*="position: sticky"],
-    #tableAbsensiBulanan tbody td[style*="position: sticky"] {
-      box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
-    }
-
-    /* Ensure table-responsive allows horizontal scroll */
-    .table-responsive {
-      overflow-x: auto;
-      overflow-y: visible;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    /* Tab Styles */
-    .nav-tabs {
-      border-bottom: 3px solid #e9ecef;
-      margin-bottom: 20px;
-    }
-
-    .nav-tabs .nav-link {
-      cursor: pointer;
-      border: 2px solid transparent;
-      border-top-left-radius: 10px;
-      border-top-right-radius: 10px;
-      transition: all 0.3s;
-      padding: 12px 24px;
-      font-weight: 600;
-      color: #6c757d;
-    }
-
-    .nav-tabs .nav-link:hover {
-      border-color: #e9ecef #e9ecef #dee2e6;
-      background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-      color: #495057;
-    }
-
-    .nav-tabs .nav-link.active {
-      color: #667eea;
-      background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-      border-color: #667eea #667eea #fff;
-      font-weight: 700;
-      box-shadow: 0 -3px 10px rgba(102, 126, 234, 0.15);
-    }
-
-    .nav-tabs .nav-link .badge {
-      font-size: 11px;
-      padding: 3px 7px;
-      vertical-align: middle;
-    }
-
-    .tab-content>.tab-pane {
-      display: none;
-    }
-
-    .tab-content>.active {
-      display: block;
-    }
-
-    /* Floating summary cards (timbul) - tuned to avoid overlapping filter */
-    .summary-floating {
-      margin-top: 12px;
-      /* display below filter */
-      position: relative;
-      z-index: 20;
-      padding-left: 18px;
-      padding-right: 18px;
-    }
-
-    .summary-floating .summary-card {
-      border-radius: 10px;
-      box-shadow: 0 10px 24px rgba(34, 41, 47, 0.06);
-      transform: translateY(-8px);
-      /* subtle lift */
-      transition: transform 180ms ease, box-shadow 180ms ease;
-      background-clip: padding-box;
-    }
-
-    .summary-floating .summary-card:hover {
-      transform: translateY(-12px);
-      box-shadow: 0 14px 36px rgba(34, 41, 47, 0.10);
-    }
-
-    /* Provide extra bottom spacing on filter so floating cards have room */
-    .filter-section {
-      padding-bottom: 120px;
-    }
-
-    /* ===== Multi-Select Dropdown Jabatan ===== */
+    /* ── Jabatan multiselect ───────────────────────── */
     .jabatan-multiselect-wrapper {
       position: relative;
     }
 
     .jabatan-multiselect-trigger {
       cursor: pointer;
-      border: 1px solid #ced4da;
+      border: 1.5px solid #e2e8f0;
       border-radius: 6px;
-      padding: 8px 12px;
-      font-size: 14px;
-      background: #ffffff;
+      padding: 4px 10px;
+      font-size: 13px;
+      background: #fff;
       user-select: none;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      min-height: 42px;
-      transition: border-color 0.2s, box-shadow 0.2s;
-      color: #495057;
+      min-height: 34px;
+      color: #1e293b;
+      transition: border-color .15s;
     }
 
     .jabatan-multiselect-trigger:hover,
     .jabatan-multiselect-trigger.active {
-      border-color: #80bdff;
-      box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.2);
+      border-color: #0891b2;
+      box-shadow: 0 0 0 2px rgba(8, 145, 178, .15);
     }
 
     .jabatan-multiselect-panel {
@@ -429,10 +149,10 @@
       left: 0;
       right: 0;
       background: #fff;
-      border: 1px solid #ced4da;
-      border-radius: 6px;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-      max-height: 230px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .12);
+      max-height: 220px;
       overflow-y: auto;
     }
 
@@ -441,9 +161,9 @@
     }
 
     .jabatan-multiselect-actions {
-      padding: 7px 12px;
-      border-bottom: 1px solid #e9ecef;
-      background: #f8f9fa;
+      padding: 6px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      background: #f8fafc;
       font-size: 12px;
       position: sticky;
       top: 0;
@@ -451,9 +171,9 @@
     }
 
     .jabatan-multiselect-actions a {
-      color: #007bff;
+      color: #0891b2;
       text-decoration: none;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .jabatan-multiselect-actions a:hover {
@@ -461,24 +181,24 @@
     }
 
     .jabatan-checkbox-item {
-      padding: 7px 12px;
+      padding: 6px 12px;
       display: flex;
       align-items: center;
       gap: 8px;
       cursor: pointer;
       font-size: 13px;
-      transition: background 0.12s;
+      transition: background .1s;
     }
 
     .jabatan-checkbox-item:hover {
-      background: #eef4ff;
+      background: #f0fdfb;
     }
 
     .jabatan-checkbox-item input[type="checkbox"] {
       cursor: pointer;
-      accent-color: #007bff;
-      width: 15px;
-      height: 15px;
+      accent-color: #0891b2;
+      width: 14px;
+      height: 14px;
       flex-shrink: 0;
     }
 
@@ -490,14 +210,339 @@
     }
 
     .jabatan-trigger-count {
-      background: #007bff;
+      background: #0891b2;
       color: #fff;
       border-radius: 10px;
-      padding: 1px 7px;
+      padding: 1px 6px;
       font-size: 11px;
       font-weight: 700;
-      margin-left: 6px;
+      margin-left: 5px;
       flex-shrink: 0;
+    }
+
+    /* ── Filter tombol aksi ─────────────────────────── */
+    .btn-filter-tampilkan {
+      background: #1a1a2e;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 16px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s;
+    }
+
+    .btn-filter-tampilkan:hover {
+      background: #2d2d4e;
+    }
+
+    .btn-filter-reset {
+      background: #64748b;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 14px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s;
+    }
+
+    .btn-filter-reset:hover {
+      background: #475569;
+    }
+
+    .btn-filter-excel {
+      background: #059669;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 14px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s;
+    }
+
+    .btn-filter-excel:hover {
+      background: #047857;
+    }
+
+    /* ── Nav Tabs ────────────────────────────────── */
+    .nav-tabs {
+      border-bottom: 2px solid #e2e8f0;
+      margin-bottom: 16px;
+    }
+
+    .nav-tabs .nav-link {
+      cursor: pointer;
+      border: none;
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      background: none;
+      transition: all .15s;
+    }
+
+    .nav-tabs .nav-link:hover {
+      color: #0891b2;
+      background: none;
+      border-bottom-color: #bae6fd;
+    }
+
+    .nav-tabs .nav-link.active {
+      color: #0891b2;
+      background: none;
+      border-bottom: 3px solid #0891b2;
+      font-weight: 700;
+    }
+
+    .nav-tabs .nav-link .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      vertical-align: middle;
+    }
+
+    .tab-content>.tab-pane {
+      display: none;
+    }
+
+    .tab-content>.active {
+      display: block;
+    }
+
+    /* ── Table container ───────────────────────────── */
+    .table-container {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, .07);
+      border: none;
+      position: relative;
+    }
+
+    .table-container:fullscreen,
+    .table-container:-webkit-full-screen,
+    .table-container:-moz-full-screen {
+      background: #fff;
+      border-radius: 0;
+      padding: 16px 20px;
+      overflow-y: auto;
+      box-shadow: none;
+    }
+
+    .table-container:fullscreen .table-responsive,
+    .table-container:-webkit-full-screen .table-responsive,
+    .table-container:-moz-full-screen .table-responsive {
+      max-height: calc(100vh - 260px);
+    }
+
+    /* ── Pivot Table ──────────────────────────────── */
+    #tableAbsensiHarian,
+    #tableAbsensiBulanan {
+      font-size: 11px;
+      border: 2px solid #dee2e6 !important;
+    }
+
+    #tableAbsensiHarian thead th,
+    #tableAbsensiBulanan thead th {
+      font-size: 10px;
+      padding: 8px 6px;
+      vertical-align: middle;
+      text-align: center;
+      white-space: nowrap;
+      border: 1px solid #dee2e6 !important;
+      font-weight: 700;
+    }
+
+    #tableAbsensiHarian tbody td,
+    #tableAbsensiBulanan tbody td {
+      padding: 7px 6px;
+      border: 1px solid #dee2e6 !important;
+    }
+
+    .table-responsive {
+      overflow-x: auto;
+      overflow-y: auto;
+      max-height: 70vh;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #tableAbsensiHarian thead th,
+    #tableAbsensiBulanan thead th {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      background: #1a1a2e;
+      /* fallback sebelum JS */
+    }
+
+    /* Pastikan sticky th selalu punya background agar data di bawahnya tertutup */
+    #tableAbsensiHarian thead th[style],
+    #tableAbsensiBulanan thead th[style] {
+      background: inherit;
+    }
+
+    #tableAbsensiHarian thead th[style*="left:0"],
+    #tableAbsensiHarian thead th[style*="left:34px"],
+    #tableAbsensiBulanan thead th[style*="left:0"],
+    #tableAbsensiBulanan thead th[style*="left:34px"] {
+      z-index: 20 !important;
+    }
+
+    #tableAbsensiHarian thead th[style*="position: sticky"],
+    #tableAbsensiBulanan thead th[style*="position: sticky"],
+    #tableAbsensiHarian tbody td[style*="position: sticky"],
+    #tableAbsensiBulanan tbody td[style*="position: sticky"] {
+      box-shadow: 2px 0 4px rgba(0, 0, 0, .08);
+    }
+
+    /* Kolom sticky kiri di tbody harus punya background agar tidak transparan */
+    #tableAbsensiHarian tbody td[style*="position: sticky"],
+    #tableAbsensiBulanan tbody td[style*="position: sticky"] {
+      background: #fff;
+    }
+
+    #tableAbsensiHarian tbody tr:nth-child(even) td[style*="position: sticky"],
+    #tableAbsensiBulanan tbody tr:nth-child(even) td[style*="position: sticky"] {
+      background: #f8f9fa;
+    }
+
+    #tableAbsensiHarian tbody tr:hover td[style*="position: sticky"],
+    #tableAbsensiBulanan tbody tr:hover td[style*="position: sticky"] {
+      background: #f0fdfb;
+    }
+
+    #tableAbsensiHarian tbody tr:nth-child(even) td,
+    #tableAbsensiBulanan tbody tr:nth-child(even) td {
+      background-color: #f8f9fa;
+    }
+
+    #tableAbsensiHarian tbody tr:hover td,
+    #tableAbsensiBulanan tbody tr:hover td {
+      background-color: #f0fdfb;
+    }
+
+    .bg-info {
+      background-color: #0891b2 !important;
+      color: #fff !important;
+    }
+
+    .bg-secondary {
+      background-color: #475569 !important;
+      color: #fff !important;
+    }
+
+    .bg-success {
+      background-color: #059669 !important;
+      color: #fff !important;
+    }
+
+    .bg-warning {
+      background-color: #d97706 !important;
+      color: #fff !important;
+    }
+
+    .bg-danger {
+      background-color: #dc2626 !important;
+      color: #fff !important;
+    }
+
+    .bg-primary {
+      background-color: #1a1a2e !important;
+      color: #fff !important;
+    }
+
+    .cell-regular {
+      background-color: #d1fae5 !important;
+    }
+
+    .cell-backup {
+      background-color: #fef3c7 !important;
+    }
+
+    .cell-ot {
+      background-color: #dbeafe !important;
+    }
+
+    .table-dark {
+      background-color: #1a1a2e !important;
+      color: #fff !important;
+    }
+
+    /* ── Summary cards ────────────────────────────── */
+    .summary-floating {
+      margin-top: 0;
+      position: relative;
+      z-index: 20;
+      padding-left: 18px;
+      padding-right: 18px;
+    }
+
+    .summary-floating .summary-card {
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(34, 41, 47, .07);
+      transition: transform .15s, box-shadow .15s;
+    }
+
+    .summary-floating .summary-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 18px rgba(34, 41, 47, .11);
+    }
+
+    /* ── Row checked ──────────────────────────────── */
+    tr.row-checked td {
+      background: #f0fdf4 !important;
+      outline: 1px solid #bbf7d0;
+      outline-offset: -1px;
+    }
+
+    tr.row-checked td[style*="position: sticky"] {
+      background: #dcfce7 !important;
+    }
+
+    .cb-row,
+    .cb-select-all {
+      cursor: pointer;
+      accent-color: #059669;
+      width: 13px;
+      height: 13px;
+    }
+
+    /* ── Misc ─────────────────────────────────────── */
+    .card {
+      border: none;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, .07);
+    }
+
+    .card-body {
+      position: relative;
+      z-index: 1;
+    }
+
+    .page-title-box h4 {
+      color: #1f2937;
+      font-weight: 700;
     }
   </style>
 </head>
@@ -529,90 +574,8 @@
             </div>
           </div>
 
-          <!-- Filter Section -->
-          <div class="row">
-            <div class="col-12">
-              <div class="filter-section">
-                <!-- Baris 1: Tanggal -->
-                <div class="row filter-row">
-                  <div class="col-lg-3 col-md-6 mb-3">
-                    <label class="form-label">
-                      <i class="bx bx-calendar me-1"></i> Dari Tanggal
-                    </label>
-                    <div class="input-group date" id="dpTanggalMulai">
-                      <input type="text" class="form-control" id="tanggalMulai" placeholder="dd/mm/yyyy" autocomplete="off">
-                      <span class="input-group-append">
-                        <span class="input-group-text" style="cursor:pointer;"><i class="bx bx-calendar"></i></span>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div class="col-lg-3 col-md-6 mb-3">
-                    <label class="form-label">
-                      <i class="bx bx-calendar-check me-1"></i> Sampai Tanggal
-                    </label>
-                    <div class="input-group date" id="dpTanggalSelesai">
-                      <input type="text" class="form-control" id="tanggalSelesai" placeholder="dd/mm/yyyy" autocomplete="off">
-                      <span class="input-group-append">
-                        <span class="input-group-text" style="cursor:pointer;"><i class="bx bx-calendar-check"></i></span>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div class="col-lg-3 col-md-6 mb-3">
-                    <label class="form-label">
-                      <i class="bx bx-user me-1"></i> Karyawan
-                    </label>
-                    <select class="form-select" id="filterKaryawan">
-                      <option value="">Semua Karyawan</option>
-                    </select>
-                  </div>
-
-                  <div class="col-lg-3 col-md-6 mb-3">
-                    <label class="form-label">
-                      <i class="bx bx-briefcase me-1"></i> Jabatan
-                    </label>
-                    <div class="jabatan-multiselect-wrapper" id="jabatanMultiselectWrapper">
-                      <div class="jabatan-multiselect-trigger" id="jabatanMultiselectTrigger">
-                        <span class="jabatan-trigger-text" id="jabatanTriggerLabel">- Semua Jabatan -</span>
-                        <i class="bx bx-chevron-down ms-1" id="jabatanChevron"></i>
-                      </div>
-                      <div class="jabatan-multiselect-panel" id="jabatanMultiselectPanel">
-                        <div class="jabatan-multiselect-actions">
-                          <a href="#" id="jabatanSelectAll">Pilih Semua</a>
-                          &nbsp;|&nbsp;
-                          <a href="#" id="jabatanClearAll">Hapus Semua</a>
-                        </div>
-                        <div id="jabatanCheckboxList">
-                          <!-- populated by JS -->
-                        </div>
-                      </div>
-                    </div>
-                    <!-- hidden field used by getFilterParams() -->
-                    <input type="hidden" id="filterJabatan" value="">
-                  </div>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="row filter-actions">
-                  <div class="col-12">
-                    <button type="button" class="btn btn-primary btn-lg" id="btnTampilkan">
-                      <i class="bx bx-search-alt me-1"></i> Tampilkan Data
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-lg ms-2" id="btnReset">
-                      <i class="bx bx-reset me-1"></i> Reset Filter
-                    </button>
-                    <button type="button" class="btn btn-success btn-lg ms-2" id="btnExportExcel" style="display:none;">
-                      <i class="bx bx-download me-1"></i> Export Excel
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
           <!-- Summary Statistics -->
-          <div class="row summary-floating" id="summarySection" style="display:none;">
+          <div class="row summary-floating" id="summarySection">
             <div class="col-xl-2 col-lg-3 col-md-4 col-sm-6 mb-3">
               <div class="p-2 summary-card" style="background: #f8fafb; border-left: 4px solid #28a745;">
                 <div class="d-flex align-items-center">
@@ -688,10 +651,72 @@
           <div class="row">
             <div class="col-12">
               <div class="table-container">
-                <div class="mb-3">
-                  <h5 class="mb-0">
-                    <i class="bx bx-table"></i> Data Absensi
-                  </h5>
+                <div class="d-flex align-items-center justify-content-between mb-3 pb-2" style="border-bottom:1px solid #e9ecef;">
+                  <h5 class="mb-0"><i class="bx bx-table"></i> Data Absensi</h5>
+                  <button id="btnFullscreen" onclick="toggleTableFullscreen()" title="Layar Penuh" style="background:#1a1a2e;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s;">
+                    <i class="bx bx-fullscreen" id="iconFullscreen"></i> <span id="labelFullscreen">Fullscreen</span>
+                  </button>
+                </div>
+
+                <!-- Filter (inline) -->
+                <div id="filterSection" class="mb-3" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;">
+                  <div style="min-width:140px;flex:1 1 140px;">
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:600;color:#495057;"><i class="bx bx-calendar me-1"></i>Dari Tanggal</label>
+                    <div class="input-group input-group-sm date" id="dpTanggalMulai">
+                      <input type="text" class="form-control form-control-sm" id="tanggalMulai" placeholder="dd/mm/yyyy" autocomplete="off">
+                      <span class="input-group-append"><span class="input-group-text" style="cursor:pointer;"><i class="bx bx-calendar"></i></span></span>
+                    </div>
+                  </div>
+                  <div style="min-width:140px;flex:1 1 140px;">
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:600;color:#495057;"><i class="bx bx-calendar-check me-1"></i>Sampai Tanggal</label>
+                    <div class="input-group input-group-sm date" id="dpTanggalSelesai">
+                      <input type="text" class="form-control form-control-sm" id="tanggalSelesai" placeholder="dd/mm/yyyy" autocomplete="off">
+                      <span class="input-group-append"><span class="input-group-text" style="cursor:pointer;"><i class="bx bx-calendar-check"></i></span></span>
+                    </div>
+                  </div>
+                  <div style="min-width:160px;flex:2 1 160px;">
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:600;color:#495057;"><i class="bx bx-user me-1"></i>Karyawan</label>
+                    <select class="form-select form-select-sm" id="filterKaryawan">
+                      <option value="">Semua Karyawan</option>
+                    </select>
+                  </div>
+                  <div style="min-width:160px;flex:2 1 160px;">
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:600;color:#495057;"><i class="bx bx-briefcase me-1"></i>Jabatan</label>
+                    <div class="jabatan-multiselect-wrapper" id="jabatanMultiselectWrapper">
+                      <div class="jabatan-multiselect-trigger" id="jabatanMultiselectTrigger" style="min-height:34px;padding:5px 10px;font-size:13px;">
+                        <span class="jabatan-trigger-text" id="jabatanTriggerLabel">- Semua Jabatan -</span>
+                        <i class="bx bx-chevron-down ms-1" id="jabatanChevron"></i>
+                      </div>
+                      <div class="jabatan-multiselect-panel" id="jabatanMultiselectPanel">
+                        <div class="jabatan-multiselect-actions">
+                          <a href="#" id="jabatanSelectAll">Pilih Semua</a>
+                          &nbsp;|&nbsp;
+                          <a href="#" id="jabatanClearAll">Hapus Semua</a>
+                        </div>
+                        <div id="jabatanCheckboxList"></div>
+                      </div>
+                    </div>
+                    <input type="hidden" id="filterJabatan" value="">
+                  </div>
+                  <div style="min-width:120px;flex:1 1 120px;">
+                    <label class="form-label mb-1" style="font-size:11px;font-weight:600;color:#495057;"><i class="bx bx-money me-1"></i>Tipe Gaji</label>
+                    <select class="form-select form-select-sm" id="filterTipeGaji">
+                      <option value="">Semua Tipe</option>
+                      <option value="harian">Gaji Harian</option>
+                      <option value="bulanan">Gaji Bulanan</option>
+                    </select>
+                  </div>
+                  <div style="display:flex;align-items:flex-end;gap:6px;flex-shrink:0;">
+                    <button type="button" class="btn-filter-tampilkan" id="btnTampilkan">
+                      <i class="bx bx-search-alt"></i>Tampilkan
+                    </button>
+                    <button type="button" class="btn-filter-reset" id="btnReset">
+                      <i class="bx bx-reset"></i>Reset
+                    </button>
+                    <button type="button" class="btn-filter-excel" id="btnExportExcel" style="display:none;">
+                      <i class="bx bx-download"></i>Excel
+                    </button>
+                  </div>
                 </div>
 
                 <!-- Tabs untuk Gaji Harian dan Bulanan -->
@@ -749,32 +774,21 @@
                 </div>
 
                 <!-- Legend -->
-                <div class="mt-3 p-3" style="background: #f8fafb; border-radius: 8px; border-left: 4px solid #7c9cbf;">
-                  <h6 class="mb-2" style="color: #5a6c7d;"><i class="bx bx-info-circle"></i> Keterangan:</h6>
-                  <div class="row">
-                    <div class="col-md-3">
-                      <strong style="color: #5a6c7d;">Status Kehadiran:</strong><br>
-                      <span class="badge me-1" style="background: #a8dabc; color: #1e5631;">HADIR</span>
-                      <span class="badge me-1" style="background: #ffd89b; color: #7d4f01;">TELAT</span>
-                      <span class="badge me-1" style="background: #ffb3ba; color: #8b1e2b;">ALFA</span>
-                    </div>
-                    <div class="col-md-3">
-                      <strong style="color: #5a6c7d;">Kategori Absen:</strong><br>
-                      <span class="badge me-1" style="background: #e8f4f0; color: #2d6a4f; border: 1px solid #d4e9e2;">REGULAR</span>
-                      <span class="badge me-1" style="background: #fff9e6; color: #7d6608; border: 1px solid #f5ebc7;">BACKUP</span>
-                      <span class="badge me-1" style="background: #a8c5dd; color: #1e4d6b;">OT</span>
-                    </div>
-                    <div class="col-md-2">
-                      <strong style="color: #5a6c7d;">Lainnya:</strong><br>
-                      <span class="badge me-1" style="background: #a8d8ea; color: #1e5f7a;">CUTI</span>
-                      <span class="badge me-1" style="background: #b8c5d6; color: #3a4a5c;">IZIN</span>
-                    </div>
-                    <div class="col-md-4">
-                      <strong style="color: #5a6c7d;">Hari Libur:</strong><br>
-                      <span class="badge me-1" style="background: #ffb3ba; color: #8b1e2b;"><i class="bx bx-sun"></i> Weekend 🏖️</span>
-                      <span class="badge me-1" style="background: #ff9199; color: #8b1e2b;"><i class="bx bx-party"></i> Libur Nasional 🇮🇩</span>
-                    </div>
-                  </div>
+                <div class="mt-3 px-2 py-2" style="background:#f8fafb;border-radius:6px;border-left:3px solid #7c9cbf;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;">
+                  <span style="font-weight:700;color:#5a6c7d;white-space:nowrap;"><i class="bx bx-info-circle"></i> KET :</span>
+                  <span class="badge" style="background:#a8dabc;color:#1e5631;">HADIR</span>
+                  <span class="badge" style="background:#ffd89b;color:#7d4f01;">TELAT</span>
+                  <span class="badge" style="background:#ffb3ba;color:#8b1e2b;">ALFA</span>
+                  <span style="color:#cbd5e1;">|</span>
+                  <span class="badge" style="background:#e8f4f0;color:#2d6a4f;border:1px solid #d4e9e2;">REGULAR</span>
+                  <span class="badge" style="background:#fff9e6;color:#7d6608;border:1px solid #f5ebc7;">BACKUP</span>
+                  <span class="badge" style="background:#a8c5dd;color:#1e4d6b;">OT</span>
+                  <span style="color:#cbd5e1;">|</span>
+                  <span class="badge" style="background:#a8d8ea;color:#1e5f7a;">CUTI</span>
+                  <span class="badge" style="background:#b8c5d6;color:#3a4a5c;">IZIN</span>
+                  <span style="color:#cbd5e1;">|</span>
+                  <span class="badge" style="background:#ffb3ba;color:#8b1e2b;">Weekend 🏖️</span>
+                  <span class="badge" style="background:#ff9199;color:#8b1e2b;">Libur Nasional 🇮🇩</span>
                 </div>
               </div>
             </div>
@@ -787,7 +801,90 @@
     </div>
   </div>
 
+  <div id="richTip" style="position:fixed;z-index:99999;background:#1e293b;color:#f1f5f9;padding:10px 14px 12px;border-radius:12px;font-size:12px;line-height:1.6;min-width:200px;max-width:310px;box-shadow:0 8px 28px rgba(0,0,0,.45);pointer-events:none;display:none;">
+    <div id="richTipContent"></div>
+  </div>
+  <style>
+    #richTip .tth {
+      font-size: 11px;
+      font-weight: 700;
+      color: #93c5fd;
+      margin-bottom: 5px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #334155;
+    }
+
+    #richTip .ttr {
+      display: flex;
+      margin-bottom: 2px;
+    }
+
+    #richTip .ttl {
+      color: #94a3b8;
+      min-width: 100px;
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+
+    #richTip .ttv {
+      color: #f1f5f9;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    #richTip .ttbadge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+  </style>
+
   <?php $this->load->view('back_partial/vendor-scripts'); ?>
+  <script>
+    function toggleTableFullscreen() {
+      var el = document.querySelector('.table-container');
+      var btn = document.getElementById('btnFullscreen');
+      var icon = document.getElementById('iconFullscreen');
+      var label = document.getElementById('labelFullscreen');
+
+      if (!document.fullscreenElement) {
+        el.requestFullscreen().then(function() {
+          icon.className = 'bx bx-exit-fullscreen';
+          label.textContent = 'Keluar';
+          btn.style.background = '#dc2626';
+        }).catch(function(err) {
+          alert('Fullscreen tidak tersedia: ' + err.message);
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    document.addEventListener('fullscreenchange', function() {
+      var icon = document.getElementById('iconFullscreen');
+      var label = document.getElementById('labelFullscreen');
+      var btn = document.getElementById('btnFullscreen');
+      var tip = document.getElementById('richTip');
+      var container = document.querySelector('.table-container');
+      if (!document.fullscreenElement) {
+        icon.className = 'bx bx-fullscreen';
+        label.textContent = 'Fullscreen';
+        btn.style.background = '#1a1a2e';
+        // Kembalikan richTip ke body agar tidak mengganggu layout
+        if (tip && tip.parentElement !== document.body) {
+          document.body.appendChild(tip);
+        }
+      } else {
+        // Pindahkan richTip ke dalam elemen fullscreen supaya tetap terlihat
+        if (tip && container && tip.parentElement !== container) {
+          container.appendChild(tip);
+        }
+      }
+    });
+  </script>
   <script src="<?php echo base_url('assets_back/libs/datatables.net/js/jquery.dataTables.min.js'); ?>"></script>
   <script src="<?php echo base_url('assets_back/libs/datatables.net-bs4/js/dataTables.bootstrap4.min.js'); ?>"></script>
   <script src="<?php echo base_url('assets_back/libs/sweetalert2/sweetalert2.min.js'); ?>"></script>

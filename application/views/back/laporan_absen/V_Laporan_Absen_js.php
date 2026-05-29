@@ -13,6 +13,8 @@
   var jabatanList = [];
   var nationalHolidays = []; // Store hari libur nasional dari DATABASE LOKAL (tb_hari_libur)
   var cutiBersamaList = []; // Store cuti bersama dari DATABASE LOKAL (tb_cuti_bersama)
+  var tipMap = {};
+  var tipIdx = 0;
 
   $(document).ready(function() {
     console.log('=== Laporan Absensi JS Loaded ===');
@@ -73,6 +75,29 @@
       updateJabatanFilterValue();
     });
 
+    // Checkbox row cek
+    $(document).on('change', '.cb-row', function() {
+      var $tr = $(this).closest('tr');
+      if ($(this).is(':checked')) {
+        $tr.addClass('row-checked');
+        $tr.find('td[style*="position:sticky"]').css('background', '#dcfce7');
+      } else {
+        $tr.removeClass('row-checked');
+        $tr.find('td').each(function() {
+          if ($(this).attr('style') && $(this).attr('style').indexOf('position:sticky') !== -1) {
+            var isNama = $(this).attr('style').indexOf('left:64px') !== -1;
+            $(this).css('background', isNama ? '#fff' : '#fafbfc');
+          }
+        });
+      }
+    });
+
+    $(document).on('change', '.cb-select-all', function() {
+      var $table = $(this).closest('table');
+      var checked = $(this).is(':checked');
+      $table.find('.cb-row').prop('checked', checked).trigger('change');
+    });
+
     // Initialize Bootstrap tabs (for Bootstrap 4)
     console.log('Initializing tabs...');
     $('#gajiTabs a[data-toggle="tab"]').on('click', function(e) {
@@ -97,14 +122,16 @@
       autoclose: true,
       todayHighlight: true,
       language: 'id',
-      orientation: 'bottom auto'
+      orientation: 'bottom auto',
+      container: '.table-container'
     }).datepicker('setDate', sevenDaysAgo);
     $('#dpTanggalSelesai').datepicker({
       format: 'dd/mm/yyyy',
       autoclose: true,
       todayHighlight: true,
       language: 'id',
-      orientation: 'bottom auto'
+      orientation: 'bottom auto',
+      container: '.table-container'
     }).datepicker('setDate', new Date());
 
     // Trigger tab show event for Bootstrap 4 compatibility
@@ -125,6 +152,7 @@
       $('#filterJabatan').val('');
       $('#jabatanTriggerLabel').text('- Semua Jabatan -');
       $('#jabatanSelectedCount').remove();
+      $('#filterTipeGaji').val('');
       $('#summarySection').hide();
       $('#btnExportExcel').hide();
       $('#tableAbsensiHarian tbody, #tableAbsensiBulanan tbody').html('');
@@ -168,7 +196,8 @@
           placeholder: 'Pilih Karyawan',
           allowClear: true,
           width: '100%',
-          theme: 'bootstrap-5'
+          theme: 'bootstrap-5',
+          dropdownParent: $('.table-container')
         });
 
         console.log('Karyawan list loaded:', data.length, 'items');
@@ -185,7 +214,7 @@
         var html = '';
         data.forEach(function(j) {
           html += '<label class="jabatan-checkbox-item">' +
-            '<input type="checkbox" class="jabatan-cb" value="' + j.jabatan_id + '" data-label="' + $('<span>').text(j.nama_jabatan).html() + '">' +
+            '<input type="checkbox" class="jabatan-cb" value="' + $('<span>').text(j.nama_jabatan).html() + '" data-label="' + $('<span>').text(j.nama_jabatan).html() + '">' +
             '<span>' + $('<span>').text(j.nama_jabatan).html() + '</span>' +
             '</label>';
         });
@@ -355,9 +384,11 @@
       // Tambahan filter karyawan dan jabatan
       var karyawanId = $('#filterKaryawan').val();
       var jabatanId = $('#filterJabatan').val();
+      var tipeGaji = $('#filterTipeGaji').val();
 
       if (karyawanId) params.karyawan_id = karyawanId;
-      if (jabatanId) params.jabatan_id = jabatanId;
+      if (jabatanId) params.jabatan_nama = jabatanId;
+      if (tipeGaji) params.tipe_gaji = tipeGaji;
 
       return params;
     }
@@ -404,10 +435,11 @@
             console.log('Date range:', dateRange);
 
             // Separate data by tipe_gaji
-            var dataHarian = currentData.filter(function(row) {
+            var tipeGajiFilter = params.tipe_gaji || '';
+            var dataHarian = (tipeGajiFilter === 'bulanan') ? [] : currentData.filter(function(row) {
               return row.tipe_gaji === 'harian';
             });
-            var dataBulanan = currentData.filter(function(row) {
+            var dataBulanan = (tipeGajiFilter === 'harian') ? [] : currentData.filter(function(row) {
               return row.tipe_gaji === 'bulanan';
             });
 
@@ -443,6 +475,8 @@
             $('#tab-bulanan').html('<i class="bx bx-calendar-week"></i> Gaji Bulanan <span class="badge bg-primary ms-1">' + Object.keys(uniqueBulanan).length + '</span>');
 
             // Build pivot tables and collect summary totals
+            tipMap = {};
+            tipIdx = 0; // reset tooltip map before each render
             var totalsHarian = buildPivotTable(dataHarian, dateRange, 'Harian');
             var totalsBulanan = buildPivotTable(dataBulanan, dateRange, 'Bulanan');
 
@@ -500,6 +534,7 @@
             if ($('#statCuti').length) $('#statCuti').text(cutiSet.size);
             $('#summarySection').fadeIn();
             $('#btnExportExcel').fadeIn(); // Show export button
+            setTimeout(initRichTip, 50);
 
             // Show notification if one tab is empty
             if (Object.keys(uniqueHarian).length === 0 && Object.keys(uniqueBulanan).length > 0) {
@@ -517,7 +552,7 @@
           Swal.fire('Error', 'Terjadi kesalahan: ' + error, 'error');
         },
         complete: function() {
-          $('#btnTampilkan').prop('disabled', false).html('<i class="bx bx-search-alt"></i> Tampilkan Data');
+          $('#btnTampilkan').prop('disabled', false).html('<i class="bx bx-search-alt"></i> Tampilkan');
         }
       });
     }
@@ -556,6 +591,35 @@
     }
 
     // Build pivot table (format baru sesuai gambar)
+    /* Fix sticky header top offsets for multi-row thead */
+    function fixStickyHeader(tableId) {
+      // Run twice: once quick, once after guaranteed paint
+      function doFix() {
+        var table = document.querySelector('#tableAbsensi' + tableId);
+        if (!table) return;
+        var thead = table.querySelector('thead');
+        if (!thead) return;
+        var rows = thead.querySelectorAll('tr');
+        var cumTop = 0;
+        rows.forEach(function(row) {
+          var h = row.getBoundingClientRect().height || row.offsetHeight || 28;
+          row.querySelectorAll('th').forEach(function(th) {
+            th.style.position = 'sticky';
+            th.style.top = cumTop + 'px';
+            // Preserve existing background; if none set, use header dark color
+            if (!th.style.backgroundColor && !th.className.includes('bg-')) {
+              th.style.backgroundColor = '#1a1a2e';
+            }
+            var curZ = parseInt(th.style.zIndex) || 0;
+            if (curZ < 4) th.style.zIndex = '4';
+          });
+          cumTop += h;
+        });
+      }
+      setTimeout(doFix, 30);
+      setTimeout(doFix, 200);
+    }
+
     function buildPivotTable(data, dates, tipeGaji) {
       console.log('=== buildPivotTable ===');
       console.log('Tipe Gaji:', tipeGaji);
@@ -608,249 +672,225 @@
       console.log('Grouped data keys:', Object.keys(groupedData));
       console.log('Grouped data:', groupedData);
 
-      // Build header dengan format: Mon, 24 | Mon, 25 | etc
-      var headerHtml = '<tr>';
-      headerHtml += '<th rowspan="3" class="text-center align-middle" style="position: sticky; left: 0; z-index: 10; min-width: 40px; background: #5a6c7d; color: white; font-size: 11px; font-weight: 600;">No</th>';
-      headerHtml += '<th rowspan="3" class="text-center align-middle" style="position: sticky; left: 40px; z-index: 10; min-width: 180px; background: #5a6c7d; color: white; font-size: 12px; font-weight: 600;">Nama Karyawan</th>';
-      headerHtml += '<th rowspan="3" class="text-center align-middle" style="position: sticky; left: 220px; z-index: 10; min-width: 140px; white-space: nowrap; background: #5a6c7d; color: white; font-size: 12px; font-weight: 600;">Jabatan</th>';
-
-      // Get week of month for header
+      // ── Header: 3 rows, 3 cols per day (REG / BAK / OT) ──
       var firstDate = dates[0] ? new Date(dates[0]) : new Date();
       var weekNum = Math.ceil(firstDate.getDate() / 7);
       var monthName = firstDate.toLocaleString('id-ID', {
-        month: 'long'
+        month: 'long',
+        year: 'numeric'
       });
+      var totColspan = (tipeGaji === 'Harian') ? 4 : 5;
+      var S = 'background:#5a6c7d;color:white;font-size:11px;font-weight:600;padding:6px 4px;';
 
-      // Date columns
-      headerHtml += '<th colspan="' + (dates.length * 3) + '" class="text-center" style="background: #7c9cbf; color: white; font-size: 12px; font-weight: 600;">' + monthName + ' (WEEK ' + weekNum + ')</th>';
-
-      // Summary columns
-      var keteranganColspan = (tipeGaji === 'Harian') ? 5 : 6;
-      headerHtml += '<th colspan="' + keteranganColspan + '" class="text-center" style="background: #8e9aaf; color: white; font-weight: 600;">Keterangan</th>';
+      // Row 1
+      var headerHtml = '<tr>';
+      headerHtml += '<th rowspan="3" class="text-center align-middle" style="position:sticky;left:0;z-index:10;min-width:30px;' + S + '"><input type="checkbox" class="cb-select-all" title="Pilih Semua"></th>';
+      headerHtml += '<th rowspan="3" class="text-center align-middle" style="position:sticky;left:30px;z-index:10;min-width:34px;' + S + '">No</th>';
+      headerHtml += '<th rowspan="3" class="text-center align-middle" style="position:sticky;left:64px;z-index:10;min-width:190px;' + S + '">Nama Karyawan</th>';
+      headerHtml += '<th colspan="' + (dates.length * 3) + '" class="text-center" style="background:#7c9cbf;color:white;font-size:11px;font-weight:600;padding:5px 4px;">' + monthName + ' &nbsp;|&nbsp; WEEK ' + weekNum + '</th>';
+      headerHtml += '<th colspan="' + totColspan + '" class="text-center" style="background:#4b5563;color:white;font-size:11px;font-weight:600;padding:5px 4px;">TOTAL</th>';
       headerHtml += '</tr>';
 
-      // Row 2: Day names and dates
+      // Row 2: day headers (colspan=3 each)
       headerHtml += '<tr>';
       dates.forEach(function(date) {
         var d = new Date(date);
-        var dayOfWeek = d.getDay(); // 0 = Sunday, 6 = Saturday
-        var dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dayOfWeek];
-        var dayNum = d.getDate();
-
-        // Check libur nasional dan cuti bersama
-        var holidayInfo = isNationalHoliday(date);
-        var cutiInfo = isCutiBersama(date);
-
-        // Warna merah untuk Sabtu, Minggu (Weekend), Libur Nasional, dan Cuti Bersama
-        var isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
-        var isHoliday = isWeekend || holidayInfo.isHoliday || cutiInfo.isCuti;
-
-        var bgColor = isHoliday ? '#ffb3ba' : '#a8c5dd';
-        var textColor = isHoliday ? '#8b1e2b' : '#2c3e50';
-        var borderColor = isHoliday ? '#ff9199' : '#95b8d1';
-
-        // Build display text
-        var displayText = '<span style="font-size: 11px;">' + dayName + ', ' + dayNum + '</span>';
-
-        // Icon: libur nasional = 🇮🇩, cuti bersama = 🏖️, weekend = 🏖️
-        var holidayIcon = '';
-        if (holidayInfo.isHoliday) {
-          holidayIcon = ' 🇮🇩';
-          // Perpendek nama libur untuk display
-          var shortName = holidayInfo.name;
-          // Potong jika terlalu panjang (max 40 karakter)
-          if (shortName.length > 40) {
-            shortName = shortName.substring(0, 37) + '...';
-          }
-          // Tampilkan nama libur nasional di bawah tanggal
-          displayText += holidayIcon + '<br><span style="font-size: 10px; font-weight: 500; font-style: italic; line-height: 1.3;">"' + shortName + '"</span>';
-        } else if (cutiInfo.isCuti) {
-          holidayIcon = ' 🏖️';
-          // Perpendek nama cuti untuk display
-          var shortName = cutiInfo.name;
-          if (shortName.length > 40) {
-            shortName = shortName.substring(0, 37) + '...';
-          }
-          // Tampilkan nama cuti bersama di bawah tanggal
-          displayText += holidayIcon + '<br><span style="font-size: 10px; font-weight: 500; font-style: italic; line-height: 1.3;">"' + shortName + '"</span>';
-        } else if (isWeekend) {
-          holidayIcon = ' 🏖️';
-          displayText += holidayIcon;
-        }
-
-        headerHtml += '<th colspan="3" class="text-center" style="background: ' + bgColor + '; color: ' + textColor + '; border: 1px solid ' + borderColor + '; font-weight: 600; padding: 8px 4px; line-height: 1.3; vertical-align: middle;">' + displayText + '</th>';
+        var dow = d.getDay();
+        var dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        var dayName = dayNames[dow];
+        var dayDisp = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+        var hInfo = isNationalHoliday(date);
+        var cInfo = isCutiBersama(date);
+        var isWeekend = (dow === 0 || dow === 6);
+        var isHol = isWeekend || hInfo.isHoliday || cInfo.isCuti;
+        var bg = isHol ? '#ffb3ba' : '#a8c5dd';
+        var tc = isHol ? '#8b1e2b' : '#1a3a52';
+        var icon = hInfo.isHoliday ? ' 🇮🇩' : (isHol ? ' 🏖️' : '');
+        headerHtml += '<th colspan="3" class="text-center" style="background:' + bg + ';color:' + tc + ';font-size:11px;font-weight:700;padding:5px 2px;border:1px solid rgba(0,0,0,.08);">' + dayName + ', ' + dayDisp + icon + '</th>';
       });
-
-      // Summary headers
-      headerHtml += '<th rowspan="2" class="text-center align-middle" style="background: #8e9aaf; color: white; font-size: 11px; font-weight: 600;">HADIR</th>';
-      headerHtml += '<th rowspan="2" class="text-center align-middle" style="background: #8e9aaf; color: white; font-size: 11px; font-weight: 600;">ALFA</th>';
-      headerHtml += '<th rowspan="2" class="text-center align-middle" style="background: #8e9aaf; color: white; font-size: 11px; font-weight: 600;">TELAT</th>';
-      headerHtml += '<th rowspan="2" class="text-center align-middle" style="background: #8e9aaf; color: white; font-size: 11px; font-weight: 600;">BACKUP</th>';
-
-      // Different column for Harian vs Bulanan
-      if (tipeGaji === 'Harian') {
-        headerHtml += '<th rowspan="2" class="text-center align-middle" style="background: #8e9aaf; color: white; min-width: 11px; font-size: 11px; font-weight: 600;">OT</th>';
-      } else {
-        headerHtml += '<th rowspan="2" class="text-center align-middle" style="background: #8e9aaf; color: white; font-size: 11px; font-weight: 600;">CUTI</th>';
-        headerHtml += '<th rowspan="2" class="text-center align-middle" style="background: #8e9aaf; color: white; font-size: 11px; font-weight: 600;">OT</th>';
-      }
+      // total summary row-2 labels span row2+3
+      var totLbls = ['REG', 'TELAT', 'BAK', 'OT'];
+      if (tipeGaji !== 'Harian') totLbls = ['REG', 'TELAT', 'BAK', 'CUTI', 'OT'];
+      totLbls.forEach(function(l) {
+        headerHtml += '<th rowspan="2" class="text-center align-middle" style="min-width:34px;background:#4b5563;color:white;font-size:10px;font-weight:700;padding:4px 2px;">' + l + '</th>';
+      });
       headerHtml += '</tr>';
 
-      // Row 3: REGULAR, BACKUP, OT sub-columns
+      // Row 3: REG / BAK / OT per day
       headerHtml += '<tr>';
       dates.forEach(function(date) {
         var d = new Date(date);
-        var dayOfWeek = d.getDay();
-        var holidayInfo = isNationalHoliday(date);
-        var cutiInfo = isCutiBersama(date);
-        var isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
-        var isHoliday = isWeekend || holidayInfo.isHoliday || cutiInfo.isCuti;
-
-        // Warna berbeda untuk weekend dan libur nasional
-        if (isHoliday) {
-          headerHtml += '<th class="text-center" style="min-width: 100px; background: #ffe8ea; color: #8b1e2b; font-weight: 600; font-size: 11px; border: 1px solid #ffcfd3;">REGULAR</th>';
-          headerHtml += '<th class="text-center" style="min-width: 90px; background: #fff0f0; color: #8b1e2b; font-weight: 600; font-size: 11px; border: 1px solid #ffd8db;">BACKUP</th>';
-          headerHtml += '<th class="text-center" style="min-width: 70px; background: #ffe0e3; color: #8b1e2b; font-weight: 600; font-size: 11px; border: 1px solid #ffc5ca;">OT</th>';
-        } else {
-          headerHtml += '<th class="text-center" style="min-width: 100px; background: #e8f4f0; color: #2d6a4f; font-weight: 600; font-size: 11px; border: 1px solid #d4e9e2;">REGULAR</th>';
-          headerHtml += '<th class="text-center" style="min-width: 90px; background: #fff9e6; color: #7d6608; font-weight: 600; font-size: 11px; border: 1px solid #f5ebc7;">BACKUP</th>';
-          headerHtml += '<th class="text-center" style="min-width: 70px; background: #e8f1fa; color: #1e5288; font-weight: 600; font-size: 11px; border: 1px solid #cfe0f0;">OT</th>';
-        }
+        var dow = d.getDay();
+        var hInfo = isNationalHoliday(date);
+        var cInfo = isCutiBersama(date);
+        var isHol = (dow === 0 || dow === 6) || hInfo.isHoliday || cInfo.isCuti;
+        var regBg = isHol ? '#ffe8ea' : '#e8f4f0';
+        var regTc = isHol ? '#8b1e2b' : '#166534';
+        var bakBg = isHol ? '#fff0f0' : '#fff9e6';
+        var bakTc = isHol ? '#8b1e2b' : '#854d0e';
+        var otBg = isHol ? '#ffe0e3' : '#dbeafe';
+        var otTc = isHol ? '#8b1e2b' : '#1d4ed8';
+        headerHtml += '<th class="text-center" style="min-width:50px;background:' + regBg + ';color:' + regTc + ';font-size:10px;font-weight:700;padding:3px 2px;border:1px solid rgba(0,0,0,.06);">REG</th>';
+        headerHtml += '<th class="text-center" style="min-width:46px;background:' + bakBg + ';color:' + bakTc + ';font-size:10px;font-weight:700;padding:3px 2px;border:1px solid rgba(0,0,0,.06);">BAK</th>';
+        headerHtml += '<th class="text-center" style="min-width:42px;background:' + otBg + ';color:' + otTc + ';font-size:10px;font-weight:700;padding:3px 2px;border:1px solid rgba(0,0,0,.06);">OT</th>';
       });
       headerHtml += '</tr>';
-
       $(headerSelector).html(headerHtml);
 
-      // Prepare totals containers for this pivot
-      var hadirSet = new Set();
-      var telatSet = new Set();
-      var izinSet = new Set();
-      var alphaSet = new Set();
-      var cutiSet = new Set();
+      // ── Body ──
+      var hadirSet = new Set(),
+        telatSet = new Set(),
+        izinSet = new Set(),
+        alphaSet = new Set(),
+        cutiSet = new Set();
       var otCountTotal = 0;
-
-      // Build body
       var bodyHtml = '';
       var no = 1;
 
       $.each(groupedData, function(key, karyawan) {
         bodyHtml += '<tr>';
-        bodyHtml += '<td class="text-center" style="position: sticky; left: 0; z-index: 5; background: #fafbfc; font-weight: 600; color: #5a6c7d; border-right: 1px solid #dee2e6;">' + no++ + '</td>';
-        bodyHtml += '<td style="position: sticky; left: 40px; z-index: 5; background: #fff; font-weight: 600; color: #2c3e50; font-size: 13px; border-right: 1px solid #dee2e6;">' + karyawan.nama + '</td>';
-        bodyHtml += '<td style="position: sticky; left: 220px; z-index: 5; background: #fff; color: #5a6c7d; font-size: 13px; white-space: nowrap; border-right: 1px solid #dee2e6;">' + karyawan.jabatan + '</td>';
+        bodyHtml += '<td class="text-center" style="position:sticky;left:0;z-index:5;background:#fafbfc;padding:4px 2px;border-right:1px solid #dee2e6;"><input type="checkbox" class="cb-row"></td>';
+        bodyHtml += '<td class="text-center" style="position:sticky;left:30px;z-index:5;background:#fafbfc;font-weight:600;color:#5a6c7d;font-size:11px;padding:4px 3px;border-right:1px solid #dee2e6;">' + no++ + '</td>';
+        bodyHtml += '<td style="position:sticky;left:64px;z-index:5;background:#fff;border-right:2px solid #dee2e6;padding:4px 8px;line-height:1.3;"><div style="font-weight:600;color:#1e293b;font-size:12px;">' + karyawan.nama + '</div><div style="color:#6b7280;font-size:10px;">' + karyawan.jabatan + '</div></td>';
 
-        // Date columns
-        var totalHadir = 0;
-        var totalAlfa = 0;
-        var totalTelat = 0;
-        var totalBackup = 0;
-        var totalOT = 0;
-        var totalCuti = 0;
-        var totalGajiHarian = 0;
+        var totHadir = 0,
+          totAlfa = 0,
+          totTelat = 0,
+          totBak = 0,
+          totOT = 0,
+          totCuti = 0;
 
-        dates.forEach(function(date) {
-          var dayRecords = karyawan.records[date] || {
-            regular: null,
-            backup: null,
-            ot: null
-          };
-
-          // Check if weekend, national holiday, or cuti bersama
-          var d = new Date(date);
-          var holidayInfo = isNationalHoliday(date);
-          var cutiInfo = isCutiBersama(date);
-          var isWeekend = (d.getDay() === 0 || d.getDay() === 6);
-          var isHoliday = isWeekend || holidayInfo.isHoliday || cutiInfo.isCuti;
-
-          // Check if future date (don't mark as ALFA for future dates)
-          var today = new Date();
-          today.setHours(0, 0, 0, 0);
-          var currentDate = new Date(date);
-          currentDate.setHours(0, 0, 0, 0);
-          var isFutureDate = currentDate > today;
-
-          // REGULAR column
-          bodyHtml += buildCellContent(dayRecords.regular, 'regular', isHoliday, karyawan.status, isFutureDate);
-          if (dayRecords.regular) {
-            var status = (dayRecords.regular.status_kehadiran || '').toLowerCase();
-            if (status === 'hadir') totalHadir++;
-            else if (status === 'telat') {
-              totalHadir++;
-              totalTelat++;
-            } else if (status === 'alpha') totalAlfa++;
-            else if (status === 'cuti') totalCuti++;
-
-            // Calculate gaji harian
-            if (status === 'hadir' || status === 'telat') {
-              totalGajiHarian += karyawan.gaji_pokok;
-            }
-          } else {
-            // Auto count ALFA untuk karyawan aktif di hari kerja tanpa scan
-            // HANYA untuk tanggal hari ini atau sebelumnya (bukan masa depan)
-            if (!isHoliday && karyawan.status === 'Y' && !isFutureDate) {
-              totalAlfa++;
-            }
-          }
-
-          // BACKUP column
-          bodyHtml += buildCellContent(dayRecords.backup, 'backup', isHoliday, karyawan.status, isFutureDate);
-          if (dayRecords.backup) {
-            totalBackup++;
-            totalGajiHarian += karyawan.gaji_pokok;
-          }
-
-          // OT column
-          bodyHtml += buildCellContent(dayRecords.ot, 'ot', isHoliday, karyawan.status, isFutureDate);
-          if (dayRecords.ot) {
-            totalOT++;
-          }
-        });
-
-        // Summary columns
-        bodyHtml += '<td class="text-center fw-bold" style="background: #e8f4f0; color: #2d6a4f;">' + (totalHadir > 0 ? totalHadir : '-') + '</td>';
-        bodyHtml += '<td class="text-center fw-bold" style="background: #ffe8ea; color: #8b1e2b;">' + (totalAlfa > 0 ? totalAlfa : '-') + '</td>';
-        bodyHtml += '<td class="text-center fw-bold" style="background: #fff9e6; color: #7d6608;">' + (totalTelat > 0 ? totalTelat : '-') + '</td>';
-        bodyHtml += '<td class="text-center fw-bold" style="background: #fff9e6; color: #7d6608;">' + (totalBackup > 0 ? totalBackup : '-') + '</td>';
-
-        // Different column for Harian vs Bulanan
-        if (tipeGaji === 'Harian') {
-          bodyHtml += '<td class="text-center fw-bold" style="background: #e8f1fa; color: #1e5288;">' + (totalOT > 0 ? totalOT : '-') + '</td>';
-        } else {
-          bodyHtml += '<td class="text-center fw-bold" style="background: #e6f4f7; color: #1e5f7a;">' + (totalCuti > 0 ? totalCuti : '-') + '</td>';
-          bodyHtml += '<td class="text-center fw-bold" style="background: #ede9f7; color: #4a2d8a;">' + (totalOT > 0 ? totalOT : '-') + '</td>';
-        }
-
-        // Track per-employee flags for summary counts
-        if (totalHadir > 0) hadirSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
-        if (totalTelat > 0) telatSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
-        if (totalAlfa > 0) alphaSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
-        if (totalCuti > 0) cutiSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
-        // Izin/sakit detection: check if any regular record has status 'izin' or 'sakit'
-        var hadIzin = false;
         dates.forEach(function(date) {
           var rec = karyawan.records[date] || {
             regular: null,
             backup: null,
             ot: null
           };
-          if (rec.regular) {
-            var s = (rec.regular.status_kehadiran || '').toString().toLowerCase();
-            if (s === 'izin' || s === 'sakit') hadIzin = true;
+          var d = new Date(date);
+          var dow = d.getDay();
+          var hInfo = isNationalHoliday(date);
+          var cInfo = isCutiBersama(date);
+          var isHol = (dow === 0 || dow === 6) || hInfo.isHoliday || cInfo.isCuti;
+          var today = new Date();
+          today.setHours(0, 0, 0, 0);
+          var cur = new Date(date);
+          cur.setHours(0, 0, 0, 0);
+          var isFut = cur > today;
+          var dd2 = date.substr(8, 2) + '/' + date.substr(5, 2) + '/' + date.substr(0, 4);
+
+          // helper: build one cell
+          function makeCell(row, catLabel) {
+            if (!row) {
+              // auto ALFA on regular weekday
+              if (catLabel === 'REG' && !isHol && !isFut && karyawan.status === 'Y') {
+                totAlfa++;
+                return '<td class="text-center" style="background:#ffb3ba;color:#8b1e2b;font-size:11px;font-weight:700;padding:4px 2px;border:1px solid rgba(0,0,0,.07);">ALFA</td>';
+              }
+              var empBg = isHol ? '#fff5f7' : '#f9fafb';
+              return '<td style="background:' + empBg + ';border:1px solid rgba(0,0,0,.05);padding:4px 2px;"></td>';
+            }
+            var jm = formatTime(row.jam_scan_masuk) || '-';
+            var jp = formatTime(row.jam_scan_pulang) || '-';
+            var st = (row.status_kehadiran || '').toLowerCase();
+            var dur = calculateWorkDuration(jm, jp);
+            var bg2, tc2, label;
+            if (catLabel === 'REG') {
+              if (st === 'cuti') {
+                bg2 = '#a8d8ea';
+                tc2 = '#1e5f7a';
+                label = 'CUTI';
+                totCuti++;
+              } else if (st === 'sakit') {
+                bg2 = '#f0cfe6';
+                tc2 = '#6a1f4a';
+                label = 'SAKIT';
+              } else if (st === 'izin') {
+                bg2 = '#b8c5d6';
+                tc2 = '#3a4a5c';
+                label = 'IZIN';
+              } else if (st === 'alpha') {
+                bg2 = '#ffb3ba';
+                tc2 = '#8b1e2b';
+                label = 'ALFA';
+                totAlfa++;
+              } else if (st === 'telat') {
+                bg2 = '#ffd89b';
+                tc2 = '#7d4f01';
+                label = '<div style="line-height:1.2;">' + jm + '<br><span style="font-size:9px;font-weight:800;color:#b45309;letter-spacing:.3px;">TELAT</span></div>';
+                totHadir++;
+                totTelat++;
+              } else {
+                bg2 = isHol ? '#d4edda' : '#a8dabc';
+                tc2 = '#1e5631';
+                label = jm;
+                totHadir++;
+              }
+            } else if (catLabel === 'BAK') {
+              bg2 = '#fff9e6';
+              tc2 = '#854d0e';
+              label = jm;
+              totBak++;
+            } else {
+              bg2 = '#dbeafe';
+              tc2 = '#1d4ed8';
+              label = jm;
+              totOT++;
+            }
+            // tooltip
+            var tipRows = [
+              ['Jam Masuk', jm],
+              ['Jam Pulang', jp]
+            ];
+            if (dur) tipRows.push(['Total Kerja', dur.hours + 'j ' + (dur.minutes < 10 ? '0' : '') + dur.minutes + 'm']);
+            if (row.durasi_keterlambatan > 0) tipRows.push(['Keterlambatan', '<span style="color:#fbbf24;">\u26a0 ' + row.durasi_keterlambatan + ' mnt</span>']);
+            if (catLabel === 'REG' && row.keterangan) tipRows.push(['Keterangan', row.keterangan]);
+            if (catLabel === 'REG' && row.jenis_cuti) tipRows.push(['Jenis Cuti', row.jenis_cuti]);
+            if (catLabel === 'BAK' && row.nama_karyawan_diganti) tipRows.push(['Gantikan', row.nama_karyawan_diganti]);
+            if (catLabel === 'BAK' && row.keterangan) tipRows.push(['Alasan', row.keterangan]);
+            if (catLabel === 'OT' && row.keterangan) tipRows.push(['Keterangan', row.keterangan]);
+            var tipKey = 'tip_' + tipIdx;
+            tipMap[tipKey] = tipRows.map(function(r) {
+              return '<div class="ttr"><span class="ttl">' + r[0] + '</span><span class="ttv">' + r[1] + '</span></div>';
+            }).join('');
+            tipIdx++;
+            var ta = ' data-tip="' + tipKey + '" data-tipname="' + karyawan.nama + '" data-tipdate="' + dd2 + '"';
+            return '<td class="text-center" style="background:' + bg2 + ';color:' + tc2 + ';font-size:11px;font-weight:700;padding:4px 2px;border:1px solid rgba(0,0,0,.07);cursor:pointer;"' + ta + '>' + label + '</td>';
+          }
+
+          bodyHtml += makeCell(rec.regular, 'REG');
+          bodyHtml += makeCell(rec.backup, 'BAK');
+          bodyHtml += makeCell(rec.ot, 'OT');
+        });
+
+        // totals
+        bodyHtml += '<td class="text-center fw-bold" style="background:#e8f4f0;color:#166534;font-size:11px;">' + (totHadir > 0 ? totHadir : '-') + '</td>';
+        bodyHtml += '<td class="text-center fw-bold" style="background:#ffb3ba;color:#8b1e2b;font-size:11px;">' + (totTelat > 0 ? totTelat : '-') + '</td>';
+        bodyHtml += '<td class="text-center fw-bold" style="background:#fff9e6;color:#854d0e;font-size:11px;">' + (totBak > 0 ? totBak : '-') + '</td>';
+        if (tipeGaji === 'Harian') {
+          bodyHtml += '<td class="text-center fw-bold" style="background:#dbeafe;color:#1d4ed8;font-size:11px;">' + (totOT > 0 ? totOT : '-') + '</td>';
+        } else {
+          bodyHtml += '<td class="text-center fw-bold" style="background:#ede9fe;color:#4c1d95;font-size:11px;">' + (totCuti > 0 ? totCuti : '-') + '</td>';
+          bodyHtml += '<td class="text-center fw-bold" style="background:#dbeafe;color:#1d4ed8;font-size:11px;">' + (totOT > 0 ? totOT : '-') + '</td>';
+        }
+
+        if (totHadir > 0) hadirSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
+        if (totTelat > 0) telatSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
+        if (totAlfa > 0) alphaSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
+        if (totCuti > 0) cutiSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
+        dates.forEach(function(dt) {
+          var r = (karyawan.records[dt] || {}).regular;
+          if (r) {
+            var s = (r.status_kehadiran || '').toLowerCase();
+            if (s === 'izin' || s === 'sakit') izinSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
           }
         });
-        if (hadIzin) izinSet.add(karyawan.karyawan_id || karyawan.nip || karyawan.nama);
-
-        // accumulate OT count
-        otCountTotal += totalOT;
-
+        otCountTotal += totOT;
         bodyHtml += '</tr>';
       });
 
-      if (bodyHtml === '') {
-        bodyHtml = '<tr><td colspan="100" class="text-center text-muted py-3">Tidak ada data karyawan dengan tipe gaji ' + tipeGaji.toLowerCase() + '</td></tr>';
-      }
-
+      if (!bodyHtml) bodyHtml = '<tr><td colspan="100" class="text-center text-muted py-3">Tidak ada data</td></tr>';
       $(bodySelector).html(bodyHtml);
+      fixStickyHeader(tableId);
 
       // Return totals for caller to aggregate across Harian/Bulanan
       return {
@@ -956,8 +996,8 @@
         textColor = '#1e5631';
       } else if (status === 'telat') {
         statusText = '';
-        bgColor = isHoliday ? '#ffe4b3' : '#ffd89b';
-        textColor = '#7d4f01';
+        bgColor = isHoliday ? '#ffcdd2' : '#ffb3ba';
+        textColor = '#8b1e2b';
       } else if (status === 'alpha') {
         statusText = 'ALFA';
         bgColor = isHoliday ? '#ffc9ce' : '#ffb3ba';
@@ -989,73 +1029,95 @@
         textColor = '#1e4d6b';
       }
 
-      var tooltip = 'IN: ' + jamMasuk + ' | OUT: ' + jamPulang;
-      // Include jenis cuti/sakit in tooltip when available
-      if ((record.jenis_cuti || '').toString().trim() !== '') {
-        tooltip += ' | Jenis: ' + record.jenis_cuti;
-      }
-
-      // Add work duration to tooltip
-      if (workDuration) {
-        tooltip += ' | Durasi: ' + workDuration.formatted;
-      }
-
-      if (record.durasi_keterlambatan > 0) {
-        tooltip += ' | Telat: ' + record.durasi_keterlambatan + ' menit';
-      }
-
-      // Tambah info nama karyawan yang dibackup ke tooltip
-      var namaDiganti = (record.nama_karyawan_diganti || '').toString().trim();
-      if (kategori === 'backup' && namaDiganti !== '') {
-        tooltip += ' | Backup untuk: ' + namaDiganti + '';
-      }
-
-      // Tambah keterangan lembur ke tooltip OT
-      var keteranganLembur = (record.keterangan || '').toString().trim();
-      if (kategori === 'ot' && keteranganLembur !== '') {
-        tooltip += ' | Keterangan: ' + keteranganLembur;
-      }
-
       // Build ultra-compact time display
-      var timeDisplay = '';
-      if (jamPulang !== '-') {
-        timeDisplay = jamMasuk + '→' + jamPulang;
-      } else {
-        timeDisplay = jamMasuk;
+      var timeDisplay = jamMasuk;
+
+      // Build rich tooltip HTML
+      var tipRows = [];
+      var tl = kategori === 'regular' ? 'Regular' : kategori === 'backup' ? 'Backup' : 'Overtime';
+      tipRows.push(['Tipe', tl]);
+      if (jamMasuk !== '-') tipRows.push(['Jam Masuk', jamMasuk]);
+      if (jamPulang !== '-') tipRows.push(['Jam Pulang', jamPulang]);
+      if (workDuration) tipRows.push(['Total Kerja', workDuration.hours + 'j ' + (workDuration.minutes < 10 ? '0' : '') + workDuration.minutes + 'm']);
+      if (record.durasi_keterlambatan > 0) tipRows.push(['Keterlambatan', '<span style="color:#fbbf24;">⚠ ' + record.durasi_keterlambatan + ' menit</span>']);
+      if (statusText && statusText !== '') tipRows.push(['Status', statusText]);
+      var namaDiganti2 = (record.nama_karyawan_diganti || '').toString().trim();
+      if (namaDiganti2) tipRows.push(['Menggantikan', namaDiganti2]);
+      var alasanBackup = (record.alasan_backup || record.keterangan || '').toString().trim();
+      if (kategori === 'backup' && alasanBackup) tipRows.push(['Alasan', alasanBackup]);
+      var ketLembur = (record.keterangan || '').toString().trim();
+      if (kategori === 'ot' && ketLembur) tipRows.push(['Keterangan', ketLembur]);
+      if (record.jenis_cuti) tipRows.push(['Jenis Cuti', record.jenis_cuti]);
+
+      var tipHtml = '';
+      if (tipRows.length > 0) {
+        tipHtml += tipRows.map(function(r) {
+          return '<div class="ttr"><span class="ttl">' + r[0] + '</span><span class="ttv">' + r[1] + '</span></div>';
+        }).join('');
       }
 
-      // Format duration more compact
-      var durationDisplay = '';
-      if (workDuration) {
-        durationDisplay = '<div style="font-size: 9.5px; opacity: 0.75; font-weight: 600; line-height: 1.2; margin-top: 2px;">⏱' + workDuration.hours + ':' + (workDuration.minutes < 10 ? '0' : '') + workDuration.minutes + '</div>';
+      var tipKey = '';
+      if (tipHtml) {
+        tipKey = 'tip_' + tipIdx;
+        tipMap[tipKey] = tipHtml;
+        tipIdx++;
       }
 
-      // Label nama karyawan yang dibackup (tampil di cell)
-      var backupInfoDisplay = '';
-      if (kategori === 'backup' && namaDiganti !== '') {
-        var shortName = namaDiganti.split(' ').slice(0, 2).join(' ');
-        backupInfoDisplay = '<div style="font-size: 9px; margin-top: 2px; padding: 1px 3px; background: rgba(0,0,0,0.12); border-radius: 3px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 88px;" title="Backup untuk: ' + namaDiganti + ' (tidak hadir)">📋 ' + shortName + '</div>';
-      }
+      var tipAttr = tipKey ? ' data-tip="' + tipKey + '" data-tipname="' + (record.nama_karyawan || '') + '" data-tipdate="' + (record.tanggal || '') + '"' : '';
 
-      // Keterangan lembur inline di cell OT
-      var otKeteranganDisplay = '';
-      if (kategori === 'ot' && keteranganLembur !== '') {
-        var shortKet = keteranganLembur.length > 18 ? keteranganLembur.substring(0, 16) + '…' : keteranganLembur;
-        otKeteranganDisplay = '<div style="font-size: 9px; margin-top: 2px; padding: 1px 3px; background: rgba(0,0,0,0.12); border-radius: 3px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 88px;" title="' + keteranganLembur + '">📝 ' + shortKet + '</div>';
-      }
-
-      cellContent = '<td class="text-center" style="background: ' + bgColor + '; color: ' + textColor + '; font-size: 11px; font-weight: 600; cursor: pointer; border: 1px solid #e8e8e8; padding: 4px 3px; vertical-align: middle;" title="' + tooltip + '">';
+      cellContent = '<td class="text-center" style="background: ' + bgColor + '; color: ' + textColor + '; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid #e8e8e8; padding: 5px 3px; vertical-align: middle;"' + tipAttr + '>';
       if (statusText) {
-        cellContent += '<div style="font-size: 11px; line-height: 1.3; margin-bottom: 3px; font-weight: 700;">' + statusText + '</div>';
+        cellContent += '<div style="font-size: 10px; line-height: 1.3; font-weight: 700;">' + statusText + '</div>';
+      } else {
+        cellContent += '<div style="font-size: 11px; font-family: Consolas, Monaco, monospace; line-height: 1.3;">' + timeDisplay + '</div>';
       }
-      cellContent += '<div style="font-size: 10.5px; opacity: 0.9; font-weight: 600; line-height: 1.2; font-family: Consolas, Monaco, monospace;">' + timeDisplay + '</div>';
-      cellContent += durationDisplay;
-      cellContent += backupInfoDisplay;
-      cellContent += otKeteranganDisplay;
       cellContent += '</td>';
 
       return cellContent;
     }
+
+    // ── Rich Tooltip ──────────────────────────────────────
+    function initRichTip() {
+      var $tip = $('#richTip');
+      var $content = $('#richTipContent');
+      if (!$tip.length) return;
+
+      $(document).off('mouseenter.richtip', '[data-tip]')
+        .on('mouseenter.richtip', '[data-tip]', function(e) {
+          var key = $(this).attr('data-tip');
+          var nama = $(this).attr('data-tipname') || '';
+          var tgl = $(this).attr('data-tipdate') || '';
+          var html = tipMap[key];
+          if (!html) return;
+          var header = '';
+          if (nama || tgl) {
+            var dd = tgl ? tgl.substr(8, 2) + '/' + tgl.substr(5, 2) + '/' + tgl.substr(0, 4) : '';
+            header = '<div class="tth">' + nama + (dd ? ' &middot; ' + dd : '') + '</div>';
+          }
+          $content.html(header + html);
+          $tip.css({
+            display: 'block',
+            left: (e.clientX + 8) + 'px',
+            top: (e.clientY + 8) + 'px'
+          });
+        })
+        .off('mousemove.richtip', '[data-tip]')
+        .on('mousemove.richtip', '[data-tip]', function(e) {
+          var vw = $(window).width(),
+            tipW = $tip.outerWidth() + 20;
+          var lx = e.clientX + 8;
+          if (lx + tipW > vw) lx = e.clientX - tipW;
+          $tip.css({
+            left: lx + 'px',
+            top: (e.clientY + 8) + 'px'
+          });
+        })
+        .off('mouseleave.richtip', '[data-tip]')
+        .on('mouseleave.richtip', '[data-tip]', function() {
+          $tip.hide();
+        });
+    }
+    // ─────────────────────────────────────────────────────────
 
     // Format rupiah
     function formatRupiah(angka) {

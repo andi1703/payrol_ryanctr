@@ -1,8 +1,10 @@
 <script>
   $(function() {
     let chartInstance = null;
+    let pieChartInstance = null;
     var showAllRows = false;
     var showLimit = 10;
+    var _totalKaryawan = 0;
 
     // ── Helpers ─────────────────────────────────────────────
     function formatTime(raw) {
@@ -170,6 +172,7 @@
         $('#pulang_absen').text(res.pulang || 0);
         var persen = res.hadir_persen !== undefined ? res.hadir_persen : (res.avg_kehadiran || 0);
         var totalKaryawan = res.total_karyawan || 0;
+        _totalKaryawan = totalKaryawan;
         $('#avg_kehadiran').text(persen + '%');
         $('#hadir_sub').html('<i class="bx bx-group me-1"></i>' + (res.masuk || 0) + ' dari ' + totalKaryawan + ' karyawan');
         $('#kehadiran_sub').html('<i class="bx bx-group me-1"></i>' + (res.masuk || 0) + ' dari ' + totalKaryawan + ' karyawan');
@@ -250,6 +253,7 @@
               window._absenAllRows = rows;
               renderAbsenGrouped(rows, showAllRows);
               renderLateEmployees(rows);
+              renderPieChart(rows, _totalKaryawan);
 
               if (rows.length > showLimit) {
                 $('#btn_toggle_rows').show().text(showAllRows ? 'Tampilkan Sebagian' : 'Tampilkan Semua');
@@ -279,10 +283,14 @@
       });
     }
 
+    var currentChartHari = 7;
+
     // Load chart data
-    function loadChartData() {
+    function loadChartData(hari) {
+      hari = hari || currentChartHari;
+      currentChartHari = hari;
       $.getJSON('<?php echo site_url("Back_Absen/ajax_chart_data"); ?>', {
-        hari: 7
+        hari: hari
       }, function(res) {
         if (res && res.labels && res.data) {
           const ctx = document.getElementById('absenTrend');
@@ -387,6 +395,96 @@
       });
     }
 
+    // ── Pie Chart Kehadiran ────────────────────────────
+    function renderPieChart(rows, totalKaryawan) {
+      var regular = 0,
+        lembur = 0,
+        backup = 0;
+      if (rows && rows.length) {
+        $.each(rows, function(i, r) {
+          var k = (r.kategori_absen || '').toLowerCase();
+          if (k === 'lembur') lembur++;
+          else if (k === 'backup') backup++;
+          else if (['ijin', 'sakit', 'cuti'].indexOf(k) === -1) regular++;
+        });
+      }
+      var totalHadir = (rows ? rows.length : 0);
+      var tidakMasuk = Math.max(0, (totalKaryawan || 0) - totalHadir);
+      var total = regular + lembur + backup + tidakMasuk;
+
+      var ctx = document.getElementById('kehadiranPie');
+      if (!ctx) return;
+      if (pieChartInstance) {
+        pieChartInstance.destroy();
+        pieChartInstance = null;
+      }
+
+      var colors = ['#1cc88a', '#e74a3b', '#36b9cc', '#f6c23e'];
+      var labels = ['Masuk (Regular)', 'Tidak Masuk', 'Lembur', 'Backup'];
+      var values = [regular, tidakMasuk, lembur, backup];
+
+      pieChartInstance = new Chart(ctx.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: values,
+            backgroundColor: colors,
+            borderWidth: 3,
+            borderColor: '#fff',
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  var pct = total > 0 ? (context.parsed / total * 100).toFixed(1) : 0;
+                  return context.label + ': ' + context.parsed + ' orang (' + pct + '%)';
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // Custom legend
+      var legendHtml = '';
+      $.each(labels, function(i, lbl) {
+        var pct = total > 0 ? (values[i] / total * 100).toFixed(1) : 0;
+        legendHtml += '<span style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;">' +
+          '<span style="width:10px;height:10px;border-radius:3px;background:' + colors[i] + ';flex-shrink:0;"></span>' +
+          lbl + '</span>';
+      });
+      $('#pie_legend').html(legendHtml);
+
+      // Breakdown bars
+      var breakdownHtml = '';
+      $.each(labels, function(i, lbl) {
+        var pct = total > 0 ? (values[i] / total * 100).toFixed(1) : 0;
+        breakdownHtml += '<div class="mb-3">' +
+          '<div class="d-flex justify-content-between mb-1">' +
+          '<span style="font-size:13px;font-weight:600;">' +
+          '<span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:' + colors[i] + ';margin-right:6px;vertical-align:middle;"></span>' +
+          lbl + '</span>' +
+          '<span style="font-size:13px;font-weight:700;color:' + colors[i] + ';">' + values[i] + ' orang &nbsp;<small style="color:#6b7280;font-weight:500;">(' + pct + '%)</small></span>' +
+          '</div>' +
+          '<div style="height:8px;border-radius:4px;background:#f3f4f6;overflow:hidden;">' +
+          '<div style="height:100%;width:' + pct + '%;background:' + colors[i] + ';border-radius:4px;transition:width .6s ease;"></div>' +
+          '</div>' +
+          '</div>';
+      });
+      $('#pie_stats_breakdown').html(breakdownHtml);
+      $('#pie_updated').text(new Date().toLocaleTimeString('id-ID'));
+    }
+
     // ── Belum Absen ─────────────────────────────────────
     function loadBelumAbsen() {
       $('#belum_absen_loader').show();
@@ -439,15 +537,34 @@
       });
     }
 
+    // Chart period toggle
+    $(document).on('click', '.btn-chart-period', function() {
+      var hari = parseInt($(this).data('hari'));
+      $('.btn-chart-period').each(function() {
+        var active = parseInt($(this).data('hari')) === hari;
+        $(this).css({
+          'background': active ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.12)',
+          'color': active ? '#fff' : 'rgba(255,255,255,.8)',
+          'font-weight': active ? '700' : '600'
+        });
+        if (active) $(this).addClass('active');
+        else $(this).removeClass('active');
+      });
+      $('#chart_period_label').text(hari + ' Hari');
+      loadChartData(hari);
+    });
+
     // Initial load
     loadSummary();
-    loadChartData();
+    loadChartData(7);
     loadCutiSummary();
     loadBelumAbsen();
 
     // Auto refresh every 30 seconds
     setInterval(loadSummary, 30000);
-    setInterval(loadChartData, 60000); // Refresh chart every minute
+    setInterval(function() {
+      loadChartData(currentChartHari);
+    }, 60000); // Refresh chart every minute
     // Refresh button
     $(document).on('click', '#btn_refresh', function() {
       loadSummary();

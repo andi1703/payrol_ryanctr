@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Preview — Tabel Cuti Per Karyawan</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css">
+  <style>
+    body { background:#f0f2f5; font-family:'Inter',sans-serif; padding:30px; }
+    .preview-label { font-size:11px; font-weight:700; color:#94a3b8; letter-spacing:1px; text-transform:uppercase; margin-bottom:4px; }
+
+    /* ── TABLE ── */
+    #tableCuti thead th {
+      background: #1a1a2e;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .7px;
+      text-transform: uppercase;
+      padding: 12px 14px;
+      white-space: nowrap;
+      border: none;
+    }
+    #tableCuti tbody td {
+      padding: 14px 14px;
+      vertical-align: middle;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+    #tableCuti tbody tr:hover td { background: #f8fafc; }
+
+    .karyawan-avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px; color: #fff; flex-shrink: 0;
+    }
+    .riwayat-item {
+      border-left: 3px solid #e5e7eb;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      border-radius: 0 10px 10px 0;
+      background: #f8fafc;
+      transition: border-color .2s;
+    }
+    .riwayat-item.approved  { border-left-color: #059669; background: #f0fdf4; }
+    .riwayat-item.pending   { border-left-color: #f59e0b; background: #fffbeb; }
+    .riwayat-item.rejected  { border-left-color: #dc2626; background: #fff5f5; }
+
+    .stat-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #f1f5f9; border-radius: 20px;
+      padding: 4px 10px; font-size: 12px; color: #475569;
+    }
+    .stat-pill.green { background:#dcfce7; color:#166534; }
+    .stat-pill.red   { background:#fee2e2; color:#991b1b; }
+    .stat-pill.amber { background:#fef3c7; color:#92400e; }
+
+    .modal-backdrop-preview {
+      position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:1040;
+      display:none; align-items:center; justify-content:center;
+    }
+    .modal-backdrop-preview.show { display:flex; }
+    .modal-box {
+      background:#fff; border-radius:16px; width:560px; max-height:90vh;
+      overflow-y:auto; box-shadow:0 25px 60px rgba(0,0,0,.2);
+    }
+  </style>
+</head>
+<body>
+
+<div class="mb-3 d-flex align-items-center gap-2">
+  <div style="width:4px;height:22px;background:#6366f1;border-radius:2px;"></div>
+  <h5 class="mb-0 fw-bold">Preview — Tabel Cuti Per Karyawan</h5>
+  <span class="badge bg-info ms-2">Referensi UI</span>
+</div>
+
+<div class="card shadow-sm border-0" style="border-radius:14px;overflow:hidden;">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0" id="tableCuti">
+      <thead>
+        <tr>
+          <th class="text-center" style="width:48px;">No</th>
+          <th style="min-width:200px;">Karyawan</th>
+          <th class="text-center">Total Cuti</th>
+          <th class="text-center" style="min-width:140px;">Cuti Terakhir</th>
+          <th class="text-center">Durasi</th>
+          <th class="text-center">Status Terakhir</th>
+          <th class="text-center">Jenis Terakhir</th>
+          <th class="text-center" style="width:80px;">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+
+        <!-- Row 1 -->
+        <tr>
+          <td class="text-center text-muted fw-semibold">1</td>
+          <td>
+            <div class="d-flex align-items-center gap-3">
+              <div class="karyawan-avatar" style="background:#6366f1;">AG</div>
+              <div>
+                <div class="fw-bold text-dark" style="font-size:14px;">Agung Guntur</div>
+                <div class="text-muted" style="font-size:11px;">Kitchen &bull; RC007</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-center">
+            <span class="stat-pill"><i class='bx bx-list-ul'></i> 3 entri</span>
+          </td>
+          <td class="text-center">
+            <div style="font-size:13px;font-weight:600;color:#1e293b;">5 Mei 2026</div>
+            <div class="text-muted" style="font-size:11px;">s/d 8 Mei 2026</div>
+          </td>
+          <td class="text-center">
+            <span class="badge" style="background:#6366f1;color:#fff;font-size:12px;padding:5px 10px;">
+              <i class='bx bx-calendar-week me-1'></i>4 hari
+            </span>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-success" style="font-size:12px;padding:5px 10px;">
+              <i class='bx bx-check-circle me-1'></i>Approved
+            </span>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-info" style="font-size:12px;padding:5px 10px;">
+              <i class='bx bx-calendar me-1'></i>Tahunan
+            </span>
+          </td>
+          <td class="text-center">
+            <button class="btn btn-sm" style="background:#0891b2;color:#fff;border-radius:8px;font-size:12px;padding:5px 10px;"
+              onclick="document.querySelector('.modal-backdrop-preview').classList.add('show')">
+              <i class='bx bx-history me-1'></i>Riwayat
+            </button>
+          </td>
+        </tr>
+
+        <!-- Row 2 -->
+        <tr>
+          <td class="text-center text-muted fw-semibold">2</td>
+          <td>
+            <div class="d-flex align-items-center gap-3">
+              <div class="karyawan-avatar" style="background:#059669;">RF</div>
+              <div>
+                <div class="fw-bold text-dark" style="font-size:14px;">Rahmat Fauji</div>
+                <div class="text-muted" style="font-size:11px;">Kitchen &bull; RC077</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-center">
+            <span class="stat-pill"><i class='bx bx-list-ul'></i> 2 entri</span>
+          </td>
+          <td class="text-center">
+            <div style="font-size:13px;font-weight:600;color:#1e293b;">4 Mei 2026</div>
+            <div class="text-muted" style="font-size:11px;">s/d 5 Mei 2026</div>
+          </td>
+          <td class="text-center">
+            <span class="badge" style="background:#6366f1;color:#fff;font-size:12px;padding:5px 10px;">
+              <i class='bx bx-calendar-week me-1'></i>2 hari
+            </span>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-success" style="font-size:12px;padding:5px 10px;">
+              <i class='bx bx-check-circle me-1'></i>Approved
+            </span>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-info" style="font-size:12px;padding:5px 10px;">
+              <i class='bx bx-calendar me-1'></i>Tahunan
+            </span>
+          </td>
+          <td class="text-center">
+            <button class="btn btn-sm" style="background:#0891b2;color:#fff;border-radius:8px;font-size:12px;padding:5px 10px;">
+              <i class='bx bx-history me-1'></i>Riwayat
+            </button>
+          </td>
+        </tr>
+
+        <!-- Row 3 - Pending -->
+        <tr>
+          <td class="text-center text-muted fw-semibold">3</td>
+          <td>
+            <div class="d-flex align-items-center gap-3">
+              <div class="karyawan-avatar" style="background:#d97706;">SR</div>
+              <div>
+                <div class="fw-bold text-dark" style="font-size:14px;">Saepul Rahman</div>
+                <div class="text-muted" style="font-size:11px;">Kitchen &bull; RC085</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-center">
+            <span class="stat-pill"><i class='bx bx-list-ul'></i> 1 entri</span>
+          </td>
+          <td class="text-center">
+            <div style="font-size:13px;font-weight:600;color:#1e293b;">14 Apr 2026</div>
+            <div class="text-muted" style="font-size:11px;">s/d 15 Apr 2026</div>
+          </td>
+          <td class="text-center">
+            <span class="badge" style="background:#6366f1;color:#fff;font-size:12px;padding:5px 10px;">
+              <i class='bx bx-calendar-week me-1'></i>2 hari
+            </span>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-warning text-dark" style="font-size:12px;padding:5px 10px;">
+              <i class='bx bx-time-five me-1'></i>Pending
+            </span>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-info" style="font-size:12px;padding:5px 10px;">
+              <i class='bx bx-calendar me-1'></i>Tahunan
+            </span>
+          </td>
+          <td class="text-center">
+            <button class="btn btn-sm" style="background:#0891b2;color:#fff;border-radius:8px;font-size:12px;padding:5px 10px;">
+              <i class='bx bx-history me-1'></i>Riwayat
+            </button>
+          </td>
+        </tr>
+
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── MODAL RIWAYAT CUTI KARYAWAN ── -->
+<div class="modal-backdrop-preview" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="modal-box p-0">
+
+    <!-- Header -->
+    <div class="d-flex align-items-center justify-content-between px-4 pt-4 pb-2">
+      <div class="d-flex align-items-center gap-2">
+        <div style="width:4px;height:22px;background:#6366f1;border-radius:2px;"></div>
+        <h5 class="mb-0 fw-bold" style="font-size:16px;color:#1e293b;">Riwayat Cuti Karyawan</h5>
+      </div>
+      <button class="btn-close" onclick="document.querySelector('.modal-backdrop-preview').classList.remove('show')"></button>
+    </div>
+
+    <div class="px-4 pb-4">
+
+      <!-- Karyawan Identity -->
+      <div class="d-flex align-items-center gap-3 mb-3 p-3" style="background:#f8fafc;border-radius:12px;">
+        <div class="karyawan-avatar" style="background:#6366f1;width:48px;height:48px;font-size:16px;">AG</div>
+        <div>
+          <div class="fw-bold" style="font-size:15px;color:#1e293b;">Agung Guntur</div>
+          <div class="text-muted" style="font-size:12px;">NIP: RC007 &bull; Kitchen</div>
+        </div>
+        <div class="ms-auto text-end">
+          <div class="preview-label">Sisa Cuti</div>
+          <span class="stat-pill green fw-bold"><i class='bx bx-calendar-check'></i> 4 hari</span>
+        </div>
+      </div>
+
+      <!-- Stats row -->
+      <div class="d-flex gap-2 mb-3 flex-wrap">
+        <div class="stat-pill"><i class='bx bx-list-ul'></i> 3 total pengajuan</div>
+        <div class="stat-pill green"><i class='bx bx-check-circle'></i> 3 approved</div>
+        <div class="stat-pill amber"><i class='bx bx-time-five'></i> 0 pending</div>
+        <div class="stat-pill red"><i class='bx bx-x-circle'></i> 0 ditolak</div>
+      </div>
+
+      <div class="preview-label mb-2">Riwayat Pengajuan</div>
+
+      <!-- Entry 1 — latest -->
+      <div class="riwayat-item approved">
+        <div class="d-flex align-items-start justify-content-between">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-success" style="font-size:11px;"><i class='bx bx-check-circle me-1'></i>Approved</span>
+              <span class="badge bg-info" style="font-size:11px;"><i class='bx bx-calendar me-1'></i>Tahunan</span>
+              <span style="font-size:11px;color:#94a3b8;">30 Apr 2026</span>
+            </div>
+            <div class="fw-semibold" style="font-size:13px;color:#1e293b;">
+              <i class='bx bx-calendar me-1 text-success'></i>5 Mei – 8 Mei 2026
+              <span class="badge ms-1" style="background:#6366f1;color:#fff;font-size:11px;">4 hari</span>
+            </div>
+            <div style="font-size:12px;color:#64748b;margin-top:3px;font-style:italic;">"Liburan panjang"</div>
+          </div>
+          <div class="text-end ms-3" style="flex-shrink:0;">
+            <div style="font-size:10px;color:#94a3b8;">Pengganti</div>
+            <div style="font-size:12px;font-weight:600;color:#1e293b;">Jaenudin</div>
+            <div style="font-size:11px;color:#64748b;">Kitchen</div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#059669;margin-top:6px;">
+          <i class='bx bx-check me-1'></i>Disetujui oleh: <strong>Dwi Nur Khasanah</strong>
+        </div>
+      </div>
+
+      <!-- Entry 2 -->
+      <div class="riwayat-item approved">
+        <div class="d-flex align-items-start justify-content-between">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-success" style="font-size:11px;"><i class='bx bx-check-circle me-1'></i>Approved</span>
+              <span class="badge bg-info" style="font-size:11px;"><i class='bx bx-calendar me-1'></i>Tahunan</span>
+              <span style="font-size:11px;color:#94a3b8;">10 Jan 2026</span>
+            </div>
+            <div class="fw-semibold" style="font-size:13px;color:#1e293b;">
+              <i class='bx bx-calendar me-1 text-success'></i>12 Jan – 13 Jan 2026
+              <span class="badge ms-1" style="background:#6366f1;color:#fff;font-size:11px;">2 hari</span>
+            </div>
+            <div style="font-size:12px;color:#64748b;margin-top:3px;font-style:italic;">"Urusan keluarga"</div>
+          </div>
+          <div class="text-end ms-3" style="flex-shrink:0;">
+            <div style="font-size:10px;color:#94a3b8;">Pengganti</div>
+            <div style="font-size:12px;color:#94a3b8;font-style:italic;">Tidak ada</div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#059669;margin-top:6px;">
+          <i class='bx bx-check me-1'></i>Disetujui oleh: <strong>Dwi Nur Khasanah</strong>
+        </div>
+      </div>
+
+      <!-- Entry 3 — rejected -->
+      <div class="riwayat-item rejected">
+        <div class="d-flex align-items-start justify-content-between">
+          <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="badge bg-danger" style="font-size:11px;"><i class='bx bx-x-circle me-1'></i>Ditolak</span>
+              <span class="badge bg-info" style="font-size:11px;"><i class='bx bx-calendar me-1'></i>Tahunan</span>
+              <span style="font-size:11px;color:#94a3b8;">5 Okt 2025</span>
+            </div>
+            <div class="fw-semibold" style="font-size:13px;color:#1e293b;">
+              <i class='bx bx-calendar me-1 text-danger'></i>20 Okt – 22 Okt 2025
+              <span class="badge ms-1" style="background:#6366f1;color:#fff;font-size:11px;">3 hari</span>
+            </div>
+            <div style="font-size:12px;color:#64748b;margin-top:3px;font-style:italic;">"Perjalanan dinas"</div>
+          </div>
+          <div class="text-end ms-3" style="flex-shrink:0;">
+            <div style="font-size:10px;color:#94a3b8;">Pengganti</div>
+            <div style="font-size:12px;color:#94a3b8;font-style:italic;">Tidak ada</div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#dc2626;margin-top:6px;">
+          <i class='bx bx-x me-1'></i>Alasan: <em>Staf penuh, tidak bisa cuti bersamaan</em>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="mt-4 p-3" style="background:#fffbeb;border-radius:12px;border-left:4px solid #f59e0b;">
+  <strong><i class='bx bx-info-circle me-1'></i>Catatan perubahan:</strong>
+  <ul class="mb-0 mt-2" style="font-size:13px;">
+    <li>Tabel dikelompokkan <strong>per karyawan</strong> (1 baris = 1 karyawan)</li>
+    <li>Kolom menampilkan: Karyawan, Total Cuti, Cuti Terakhir (tanggal), Durasi, Status Terakhir, Jenis</li>
+    <li>Tombol <strong>Riwayat</strong> membuka modal berisi daftar semua riwayat cuti karyawan tersebut (terbaru di atas)</li>
+    <li>Modal riwayat menampilkan: identitas karyawan, sisa cuti, statistik, dan timeline tiap entri dengan warna status</li>
+    <li>Untuk entri status <strong>Pending</strong>, tombol Approve/Tolak tetap muncul di dalam modal riwayat (per entri)</li>
+  </ul>
+</div>
+
+</body>
+</html>

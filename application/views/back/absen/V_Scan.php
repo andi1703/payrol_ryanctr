@@ -730,6 +730,7 @@
       font-weight: 700;
     }
 
+    /* SCANMANUAL */
     #manualInput {
       display: none;
     }

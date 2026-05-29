@@ -190,46 +190,69 @@
   <?php $this->load->view('back_partial/vendor-scripts'); ?>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/clockpicker/0.0.7/jquery-clockpicker.min.js"></script>
   <script>
-    $('.cp-input').each(function() {
-      var $input = $(this);
-      var day = $input.data('day') || null;
-      $input.clockpicker({
-        autoclose: true,
-        twelvehour: false,
-        afterDone: function() {
-          if (day) hitungTotalJam(day);
-        }
-      });
-    });
+    $(document).ready(function() {
 
-    function setStatus(day, val) {
-      document.getElementById('active_' + day).value = val;
-      var toggle = document.getElementById('active_' + day).nextElementSibling;
-      toggle.querySelector('.aktif-btn').classList.toggle('active', val === 'Y');
-      toggle.querySelector('.nonaktif-btn').classList.toggle('active', val === 'N');
-    }
-
-    function hitungTotalJam(day) {
-      var masuk = document.querySelector('.jam-masuk[data-day="' + day + '"]').value;
-      var pulang = document.querySelector('.jam-pulang[data-day="' + day + '"]').value;
-      var el = document.getElementById('total_' + day);
-      if (!masuk || !pulang) {
-        el.textContent = '-';
-        return;
+      function parseJam(val) {
+        if (!val) return null;
+        var parts = val.split(':').map(Number);
+        if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return null;
+        return parts;
       }
-      var mParts = masuk.split(':').map(Number);
-      var pParts = pulang.split(':').map(Number);
-      var totalMenit = (pParts[0] * 60 + pParts[1]) - (mParts[0] * 60 + mParts[1]);
-      if (totalMenit < 0) totalMenit += 24 * 60;
-      var jam = Math.floor(totalMenit / 60);
-      var menit = totalMenit % 60;
-      el.textContent = menit > 0 ? jam + ' jam ' + menit + ' mnt' : jam + ' jam';
-      el.style.background = totalMenit >= 480 ? '#dcfce7' : '#fef9c3';
-      el.style.color = totalMenit >= 480 ? '#166534' : '#854d0e';
-    }
 
-    document.querySelectorAll('.jam-masuk').forEach(function(input) {
-      hitungTotalJam(input.getAttribute('data-day'));
+      function hitungTotalJam(day) {
+        var masuk = $('[data-day="' + day + '"].jam-masuk').val();
+        var pulang = $('[data-day="' + day + '"].jam-pulang').val();
+        var el = document.getElementById('total_' + day);
+        var mParts = parseJam(masuk);
+        var pParts = parseJam(pulang);
+        if (!mParts || !pParts) {
+          el.textContent = '-';
+          el.style.background = '#e0f2fe';
+          el.style.color = '#0369a1';
+          return;
+        }
+        var totalMenit = (pParts[0] * 60 + pParts[1]) - (mParts[0] * 60 + mParts[1]);
+        if (totalMenit < 0) totalMenit += 24 * 60;
+        var jam = Math.floor(totalMenit / 60);
+        var menit = totalMenit % 60;
+        el.textContent = menit > 0 ? jam + ' jam ' + menit + ' mnt' : jam + ' jam';
+        el.style.background = totalMenit >= 480 ? '#dcfce7' : '#fef9c3';
+        el.style.color = totalMenit >= 480 ? '#166534' : '#854d0e';
+      }
+
+      // Init clockpicker
+      $('.cp-input').each(function() {
+        var $input = $(this);
+        var day = $input.data('day') || null;
+        $input.clockpicker({
+          autoclose: true,
+          twelvehour: false,
+          afterDone: function() {
+            if (day) hitungTotalJam(day);
+          }
+        });
+      });
+
+      // Update on change/input
+      $(document).on('change input', '.jam-masuk, .jam-pulang', function() {
+        var day = $(this).data('day');
+        if (day) hitungTotalJam(day);
+      });
+
+      function setStatus(day, val) {
+        document.getElementById('active_' + day).value = val;
+        var toggle = document.getElementById('active_' + day).nextElementSibling;
+        toggle.querySelector('.aktif-btn').classList.toggle('active', val === 'Y');
+        toggle.querySelector('.nonaktif-btn').classList.toggle('active', val === 'N');
+      }
+      window.setStatus = setStatus;
+
+      // Initialize totals on page load
+      $('.jam-masuk').each(function() {
+        var day = $(this).data('day');
+        if (day) hitungTotalJam(day);
+      });
+
     });
   </script>
 

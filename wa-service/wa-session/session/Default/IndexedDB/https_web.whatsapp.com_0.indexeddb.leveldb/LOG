@@ -1,0 +1,5 @@
+2026/05/07-15:36:10.748 1cf4 Creating DB C:\laragon\www\payrol_ryanctr\wa-service\wa-session\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb since it was missing.
+2026/05/07-15:36:10.758 1cf4 Reusing MANIFEST C:\laragon\www\payrol_ryanctr\wa-service\wa-session\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2026/05/07-17:06:58.947 1cf4 Level-0 table #5: started
+2026/05/07-17:06:59.004 1cf4 Level-0 table #5: 1049137 bytes OK
+2026/05/07-17:06:59.008 1cf4 Delete type=0 #3

@@ -83,17 +83,17 @@
                 <td class="text-center">${index + 1}</td>
                 <td>${row.nama || '-'}</td>
                 <td class="text-center">
-                  <button class="btn btn-sm btn-primary" onclick="detail_data(${row.jam_kerja_master_id})">Jam kerja</button>
+                  <span class="badge-jamkerja" onclick="detail_data(${row.jam_kerja_master_id})">Jam kerja</span>
                 </td>
                 <td class="text-center">
-                  <div class="btn-group">
-                    <button class="btn btn-sm btn-info" onclick="detail_data(${row.jam_kerja_master_id})" title="Detail">
+                  <div class="aksi-grup">
+                    <button class="aksi-btn aksi-detail" onclick="detail_data(${row.jam_kerja_master_id})" title="Detail">
                       <i class="ri-eye-line"></i>
                     </button>
-                    <a class="btn btn-sm btn-warning" href="<?php echo base_url('Back_JamKerja/edit/'); ?>${row.jam_kerja_master_id}" title="Edit">
+                    <a class="aksi-btn aksi-edit" href="<?php echo base_url('Back_JamKerja/edit/'); ?>${row.jam_kerja_master_id}" title="Edit">
                       <i class="ri-edit-line"></i>
                     </a>
-                    <button class="btn btn-sm btn-danger" onclick="hapus_data(${row.jam_kerja_master_id})" title="Hapus">
+                    <button class="aksi-btn aksi-hapus" onclick="hapus_data(${row.jam_kerja_master_id})" title="Hapus">
                       <i class="ri-delete-bin-line"></i>
                     </button>
                   </div>
@@ -111,6 +111,14 @@
             [1, 'asc']
           ],
           pageLength: 25,
+          columnDefs: [{
+            orderable: false,
+            targets: 0
+          }],
+          rowCallback: function(row, data, index) {
+            var info = this.api().page.info();
+            $('td:eq(0)', row).html(info.start + index + 1);
+          },
           language: {
             search: "Cari:",
             lengthMenu: "Tampilkan _MENU_ data per halaman",
@@ -138,7 +146,9 @@
     $.ajax({
       url: '<?php echo base_url("Back_JamKerja/get_detail"); ?>',
       type: 'POST',
-      data: { id: id },
+      data: {
+        id: id
+      },
       dataType: 'json',
       success: function(response) {
         if (response.status === 'success') {

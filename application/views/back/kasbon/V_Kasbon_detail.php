@@ -226,24 +226,22 @@
         </div>
         <div class="modal-body">
           <?php
-          $satuan_js = (isset($kasbon['jenis_cicilan']) && $kasbon['jenis_cicilan'] === 'mingguan') ? 'Minggu' : 'Bulan';
-          $cicilan_ke_berikut = ($kasbon['tenor'] - $kasbon['sisa_termin']) + 1;
+          $cicilan_ke_berikut = $this->db->where('id_kasbon', $kasbon['id'])->count_all_results('tb_kasbon_log') + 1;
           ?>
           <div class="alert alert-info mb-3">
-            <div class="fw-bold">Cicilan ke-<?php echo $cicilan_ke_berikut; ?> dari <?php echo $kasbon['tenor']; ?></div>
-            <div>Nominal: <strong>Rp <?php echo number_format($kasbon['cicilan'], 0, ',', '.'); ?></strong>/<?php echo strtolower($satuan_js); ?></div>
-            <div>Sisa setelah bayar: <strong>Rp <?php echo number_format(max($kasbon['sisa'] - $kasbon['cicilan'], 0), 0, ',', '.'); ?></strong></div>
+            <div class="fw-bold">Cicilan ke-<?php echo $cicilan_ke_berikut; ?></div>
+            <div class="text-muted small">Sisa kasbon: <strong>Rp <?php echo number_format($kasbon['sisa'], 0, ',', '.'); ?></strong></div>
           </div>
 
           <div class="mb-3">
-            <?php if (isset($kasbon['jenis_cicilan']) && $kasbon['jenis_cicilan'] === 'mingguan') : ?>
-              <label class="form-label fw-bold">Tanggal Bayar (Senin minggu ini) <span class="text-danger">*</span></label>
-              <input type="date" id="inp-periode-bayar" class="form-control">
-              <small class="text-muted">Gunakan tanggal Senin sebagai penanda minggu pembayaran</small>
-            <?php else : ?>
-              <label class="form-label fw-bold">Periode Bayar (Bulan) <span class="text-danger">*</span></label>
-              <input type="month" id="inp-periode-bayar" class="form-control">
-            <?php endif; ?>
+            <label class="form-label fw-bold">Nominal Pembayaran (Rp) <span class="text-danger">*</span></label>
+            <input type="text" id="inp-nominal-bayar" class="form-control" placeholder="Rp 0" value="Rp <?php echo number_format($kasbon['sisa'], 0, ',', '.'); ?>">
+            <small class="text-muted">Boleh diubah sesuai jumlah yang dibayar</small>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Periode Bayar (Bulan) <span class="text-danger">*</span></label>
+            <input type="month" id="inp-periode-bayar" class="form-control">
           </div>
 
           <div class="mb-3">
@@ -269,19 +267,8 @@
     const JENIS_CICILAN = '<?php echo isset($kasbon['jenis_cicilan']) ? $kasbon['jenis_cicilan'] : 'bulanan'; ?>';
 
     function buka_modal_bayar() {
-      // Default: hari ini
-      var today = new Date().toISOString().slice(0, 10);
-      var bulanIni = today.slice(0, 7);
-      if (JENIS_CICILAN === 'mingguan') {
-        // Cari Senin minggu ini
-        var d = new Date();
-        var day = d.getDay();
-        var diff = day === 0 ? -6 : 1 - day;
-        d.setDate(d.getDate() + diff);
-        $('#inp-periode-bayar').val(d.toISOString().slice(0, 10));
-      } else {
-        $('#inp-periode-bayar').val(bulanIni);
-      }
+      var bulanIni = new Date().toISOString().slice(0, 7);
+      $('#inp-periode-bayar').val(bulanIni);
       $('#inp-catatan-bayar').val('');
       $('#modalBayar').modal('show');
     }
@@ -289,9 +276,15 @@
     function proses_bayar() {
       var periode = $('#inp-periode-bayar').val();
       var catatan = $('#inp-catatan-bayar').val();
+      var nominalRaw = $('#inp-nominal-bayar').val().replace(/[^0-9]/g, '');
+      var nominal = parseInt(nominalRaw, 10) || 0;
 
       if (!periode) {
         Swal.fire('Peringatan', 'Periode bayar harus diisi', 'warning');
+        return;
+      }
+      if (nominal <= 0) {
+        Swal.fire('Peringatan', 'Nominal pembayaran harus lebih dari 0', 'warning');
         return;
       }
 
@@ -314,6 +307,7 @@
             id_kasbon: KASBON_ID,
             id_karyawan: ID_KARYAWAN,
             periode: periode,
+            nominal: nominal,
             catatan: catatan
           },
           dataType: 'json',

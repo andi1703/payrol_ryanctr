@@ -2,10 +2,11 @@
   const BASE_URL = '<?php echo base_url(); ?>';
   var adminKaryawanList = [];
 
-  // Pagination state
   var allCutiData = [];
-  var currentPage = 1;
-  var perPage = 10;
+  var allSisaCutiMap = {}; // keyed by karyawan_id
+  var selectedKaryawanId = null;
+  var selectedCutiId = null;
+  var activeJabatanFilter = null;
 
   // Load data on page load
   $(document).ready(function() {
@@ -21,28 +22,9 @@
       dotsRadius: 5
     });
 
+    loadSisaCutiAll();
     loadCutiData();
-    loadAdminKaryawanList(); // Load daftar admin untuk dropdown Approved By
-
-    // Per-page change
-    $(document).on('change', '#perPageSelect', function() {
-      perPage = parseInt($(this).val()) || 10;
-      currentPage = 1;
-      renderPage();
-    });
-
-    // Filter button
-    $('#btnFilter').click(function() {
-      loadCutiData();
-    });
-
-    // Reset filter button
-    $('#btnResetFilter').click(function() {
-      $('#filterStatus').val('');
-      $('#filterTahun').val('<?php echo date('Y'); ?>');
-      $('#filterBulan').val('');
-      loadCutiData();
-    });
+    loadAdminKaryawanList();
 
     // Confirm reject
     $('#btnConfirmReject').click(function() {
@@ -54,6 +36,27 @@
       calculateEditCutiDays();
     });
   });
+
+  /**
+   * Load sisa cuti for ALL employees at once (pre-load quota display)
+   */
+  function loadSisaCutiAll() {
+    $.ajax({
+      url: BASE_URL + 'Back_Cuti/api_get_sisa_all',
+      type: 'GET',
+      dataType: 'json',
+      success: function(res) {
+        if (res.status === 'success' && res.data) {
+          allSisaCutiMap = {};
+          res.data.forEach(function(d) {
+            if (d.karyawan_id) allSisaCutiMap[d.karyawan_id] = d;
+          });
+          // Re-render list with quota data if already loaded
+          if (allCutiData.length > 0) renderEmployeeList();
+        }
+      }
+    });
+  }
 
   /**
    * Load cuti data with filters
@@ -90,8 +93,7 @@
 
         if (response.status === 'success') {
           allCutiData = response.data || [];
-          currentPage = 1;
-          renderPage();
+          renderEmployeeList();
           updateSummary(allCutiData);
         } else {
           showError('Gagal memuat data: ' + response.message);
@@ -107,168 +109,315 @@
   }
 
   /**
-   * Render current page slice
+   * Render employee list (left panel) - grouped per karyawan
    */
-  function renderPage() {
-    const total = allCutiData.length;
-    const totalPages = Math.max(1, Math.ceil(total / perPage));
-    if (currentPage > totalPages) currentPage = totalPages;
+  function renderEmployeeList() {
+    const searchVal = ($('#searchKaryawan').val() || '').toLowerCase().trim();
 
-    const start = (currentPage - 1) * perPage;
-    const end = Math.min(start + perPage, total);
-    const slice = allCutiData.slice(start, end);
-
-    renderTable(slice, start);
-    renderPagination(total, totalPages);
-
-    // Sync per-page selector
-    $('#perPageSelect').val(perPage);
-  }
-
-  /**
-   * Render pagination buttons
-   */
-  function renderPagination(total, totalPages) {
-    const start = total === 0 ? 0 : (currentPage - 1) * perPage + 1;
-    const end = Math.min(currentPage * perPage, total);
-
-    const info = total === 0 ?
-      'Tidak ada data' :
-      'Menampilkan <strong>' + start + '</strong> – <strong>' + end + '</strong> dari <strong>' + total + '</strong> data';
-    $('#tableInfoText').html(info);
-    $('#paginationInfoBottom').html(info);
-
-    const $ul = $('#paginationControls').empty();
-    if (totalPages <= 1) return;
-
-    // Prev
-    $ul.append(
-      '<li class="page-item ' + (currentPage === 1 ? 'disabled' : '') + '">' +
-      '<a class="page-link" href="#" data-page="' + (currentPage - 1) + '" style="border-radius:8px;"><i class="bx bx-chevron-left"></i></a>' +
-      '</li>'
-    );
-
-    // Page numbers (show max 5 around current)
-    const range = 2;
-    let pageStart = Math.max(1, currentPage - range);
-    let pageEnd = Math.min(totalPages, currentPage + range);
-    if (pageStart > 1) {
-      $ul.append('<li class="page-item"><a class="page-link" href="#" data-page="1" style="border-radius:8px;">1</a></li>');
-      if (pageStart > 2) $ul.append('<li class="page-item disabled"><span class="page-link" style="border-radius:8px;">…</span></li>');
-    }
-    for (let p = pageStart; p <= pageEnd; p++) {
-      $ul.append(
-        '<li class="page-item ' + (p === currentPage ? 'active' : '') + '">' +
-        '<a class="page-link" href="#" data-page="' + p + '" style="border-radius:8px;' + (p === currentPage ? 'background:linear-gradient(135deg,#667eea,#764ba2);border-color:#667eea;' : '') + '">' + p + '</a>' +
-        '</li>'
-      );
-    }
-    if (pageEnd < totalPages) {
-      if (pageEnd < totalPages - 1) $ul.append('<li class="page-item disabled"><span class="page-link" style="border-radius:8px;">…</span></li>');
-      $ul.append('<li class="page-item"><a class="page-link" href="#" data-page="' + totalPages + '" style="border-radius:8px;">' + totalPages + '</a></li>');
-    }
-
-    // Next
-    $ul.append(
-      '<li class="page-item ' + (currentPage === totalPages ? 'disabled' : '') + '">' +
-      '<a class="page-link" href="#" data-page="' + (currentPage + 1) + '" style="border-radius:8px;"><i class="bx bx-chevron-right"></i></a>' +
-      '</li>'
-    );
-
-    // Click handler
-    $ul.find('a[data-page]').on('click', function(e) {
-      e.preventDefault();
-      const p = parseInt($(this).data('page'));
-      if (p >= 1 && p <= totalPages && p !== currentPage) {
-        currentPage = p;
-        renderPage();
-        $('html, body').animate({
-          scrollTop: $('#tableCuti').offset().top - 80
-        }, 200);
+    // Group by karyawan_id
+    const grouped = {};
+    allCutiData.forEach(function(item) {
+      const kid = item.karyawan_id;
+      if (!grouped[kid]) {
+        grouped[kid] = {
+          karyawan_id: kid,
+          nama_karyawan: item.nama_karyawan || '-',
+          nip: item.nip || '-',
+          nama_jabatan: item.nama_jabatan || '-',
+          avatar: item.avatar,
+          entries: []
+        };
       }
+      grouped[kid].entries.push(item);
     });
-  }
 
-  /**
-   * Render table rows
-   */
-  function renderTable(data, offset) {
-    offset = offset || 0;
-    const tbody = $('#cutiTableBody');
-    tbody.empty();
+    // Sort entries newest first, pick lastEntry
+    Object.values(grouped).forEach(function(g) {
+      g.entries.sort(function(a, b) {
+        return new Date(b.tanggal_mulai) - new Date(a.tanggal_mulai);
+      });
+      g.lastEntry = g.entries[0];
+    });
 
-    if (data.length === 0) {
-      tbody.html(`
-                <tr>
-                    <td colspan="10" class="text-center">
-                        <i class="bx bx-info-circle font-size-24 text-muted"></i>
-                        <p class="text-muted mt-2">Tidak ada data pengajuan cuti</p>
-                    </td>
-                </tr>
-            `);
+    // Build jabatan chips
+    const jabatans = [...new Set(Object.values(grouped).map(g => g.nama_jabatan).filter(Boolean))].sort();
+    renderJabatanChips(jabatans);
+
+    // Apply filters
+    let list = Object.values(grouped);
+    if (searchVal) {
+      list = list.filter(function(g) {
+        return g.nama_karyawan.toLowerCase().includes(searchVal) || g.nip.toLowerCase().includes(searchVal);
+      });
+    }
+    if (activeJabatanFilter) {
+      list = list.filter(function(g) {
+        return g.nama_jabatan === activeJabatanFilter;
+      });
+    }
+
+    // Sort alphabetically
+    list.sort(function(a, b) {
+      return a.nama_karyawan.localeCompare(b.nama_karyawan);
+    });
+
+    $('#loadingEmp').hide();
+    const $list = $('#employeeList');
+    $list.empty();
+
+    if (list.length === 0) {
+      $list.html('<div class="text-center text-muted py-5" style="font-size:13px;"><i class="bx bx-search-alt" style="font-size:28px;display:block;margin-bottom:8px;"></i>Tidak ada data karyawan</div>');
       return;
     }
 
-    data.forEach(function(item, index) {
-      const statusBadge = getStatusBadge(item.status_approval);
-      const jenisBadge = getJenisBadge(item.jenis_cuti);
-      const actionButtons = getActionButtons(item);
-      const rowNo = offset + index + 1;
+    // Auto-select first employee on initial load (no active selection)
+    if (!selectedKaryawanId && list.length > 0) {
+      // defer so DOM is ready after forEach renders rows
+      setTimeout(function() {
+        selectKaryawan(list[0].karyawan_id);
+      }, 0);
+    }
 
-      // Format karyawan pengganti
-      let karyawanPengganti = '-';
-      if (item.nama_karyawan_pengganti) {
-        karyawanPengganti = `<strong>${item.nama_karyawan_pengganti}</strong><br>
-                            <small class="text-muted">${item.jabatan_karyawan_pengganti || '-'}</small>`;
+    list.forEach(function(g) {
+      const initials = g.nama_karyawan.split(' ').slice(0, 2).map(function(w) {
+        return w[0];
+      }).join('').toUpperCase();
+      let avatarHtml;
+      if (g.avatar && g.avatar !== '' && g.avatar !== '-' && g.avatar !== null) {
+        avatarHtml = `<img src="${BASE_URL}uploads/avatar/${g.avatar}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.outerHTML='<div style=\'width:38px;height:38px;border-radius:50%;background:#1e293b;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;flex-shrink:0;\'>${initials}</div>'">`;
       } else {
-        karyawanPengganti = '<span class="text-muted"><i>Tidak ada pengganti</i></span>';
+        avatarHtml = `<div style="width:38px;height:38px;border-radius:50%;background:#1e293b;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:13px;flex-shrink:0;">${initials}</div>`;
       }
 
-      const row = `
-                <tr>
-                    <td class="text-center">${rowNo}</td>
-                    <td>
-                        <strong>${item.nama_karyawan || '-'}</strong><br>
-                        <small class="text-muted">${item.nama_jabatan || '-'} &bull; ${item.nip || '-'}</small>
-                    </td>
-                    <td class="text-center">${statusBadge}</td>
-                    <td class="text-center">${formatDate(item.tanggal_mulai)}</td>
-                    <td class="text-center">${formatDate(item.tanggal_selesai)}</td>
-                    <td class="text-center">
-                        <span class="badge bg-primary"><i class="bx bx-calendar-week me-1"></i>${item.jumlah_hari} hari</span>
-                    </td>
-                    <td class="text-center">${jenisBadge}</td>
-                    <td>
-                        <small>${karyawanPengganti}</small>
-                    </td>
-                    <td>
-                        <small class="text-muted">${item.keterangan ? truncate(item.keterangan, 60) : '-'}</small>
-                    </td>
-                    <td class="text-center">${actionButtons}</td>
-                </tr>
-            `;
-      tbody.append(row);
+      const last = g.lastEntry;
+      const lastDate = last ? formatDate(last.tanggal_mulai) : '-';
+      const lastHari = last ? (last.jumlah_hari || 0) : 0;
+      const isActive = g.karyawan_id == selectedKaryawanId;
+
+      // Build quota HTML from pre-loaded data if available
+      const sc = allSisaCutiMap[g.karyawan_id];
+      let quotaHtml;
+      if (sc) {
+        const hak = parseInt(sc.hak_cuti_tahunan) || 12;
+        const terpakai = parseInt(sc.cuti_terpakai) || 0;
+        const pct = Math.min(100, Math.round(terpakai / hak * 100));
+        quotaHtml = `<div style="font-size:11px;color:#374151;font-weight:600;">${terpakai} / ${hak} Hari</div>` +
+          `<div style="background:#e5e7eb;border-radius:4px;height:4px;margin-top:4px;">` +
+          `<div style="background:#6366f1;width:${pct}%;height:4px;border-radius:4px;"></div></div>`;
+      } else {
+        quotaHtml = `<div style="font-size:11px;color:#94a3b8;">—</div>`;
+      }
+
+      $list.append(`
+        <div class="emp-row" data-kid="${g.karyawan_id}"
+          style="display:flex;align-items:center;padding:12px 16px;cursor:pointer;border-bottom:1px solid #f8fafc;${isActive ? 'background:#eff6ff;' : ''}transition:background .15s;"
+          onclick="selectKaryawan(${g.karyawan_id})"
+          onmouseenter="if(${g.karyawan_id}!=selectedKaryawanId)this.style.background='#f8fafc';"
+          onmouseleave="if(${g.karyawan_id}!=selectedKaryawanId)this.style.background='';">
+          <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+            ${avatarHtml}
+            <div style="min-width:0;">
+              <div style="font-weight:600;font-size:13px;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${g.nama_karyawan}</div>
+              <div style="font-size:11px;color:#64748b;">NIP: ${g.nip}</div>
+            </div>
+          </div>
+          <div id="quota-${g.karyawan_id}" style="width:120px;text-align:center;padding:0 6px;">
+            ${quotaHtml}
+          </div>
+          <div style="width:96px;">
+            <div style="font-size:12px;font-weight:600;color:#1e293b;">${lastDate}</div>
+            <div style="font-size:11px;color:#059669;">&#9679; ${lastHari} Hari</div>
+          </div>
+          <div style="width:24px;text-align:right;">
+            <i class="bx bx-chevron-right" style="font-size:18px;color:#cbd5e1;"></i>
+          </div>
+        </div>
+      `);
     });
   }
 
-  /**
-   * Update summary cards
-   */
-  function updateSummary(data) {
-    const total = data.length;
-    const pending = data.filter(item => item.status_approval === 'pending').length;
-    const approved = data.filter(item => item.status_approval === 'approved').length;
-    const rejected = data.filter(item => item.status_approval === 'rejected').length;
-
-    $('#totalPengajuan').text(total);
-    $('#totalPending').text(pending);
-    $('#totalApproved').text(approved);
-    $('#totalRejected').text(rejected);
+  function renderJabatanChips(jabatans) {
+    const $chips = $('#jabatanChips');
+    $chips.empty();
+    jabatans.forEach(function(j) {
+      const isActive = j === activeJabatanFilter;
+      $chips.append(`
+        <button type="button" onclick="toggleJabatanFilter('${j}')"
+          style="border:1.5px solid ${isActive ? '#0891b2' : '#e5e7eb'};background:${isActive ? '#0891b2' : '#fff'};color:${isActive ? '#fff' : '#475569'};
+          padding:3px 12px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">
+          <i class="bx bx-filter-alt" style="font-size:10px;"></i>${j}
+        </button>
+      `);
+    });
   }
 
-  /**
-   * Get status badge HTML with larger, more readable fonts
-   */
+  function toggleJabatanFilter(jabatan) {
+    activeJabatanFilter = (activeJabatanFilter === jabatan) ? null : jabatan;
+    renderEmployeeList();
+  }
+
+  function filterEmployeeList() {
+    renderEmployeeList();
+  }
+
+  function selectKaryawan(karyawanId) {
+    selectedKaryawanId = karyawanId;
+    selectedCutiId = null;
+    // Highlight active row
+    $('.emp-row').css('background', '');
+    $(`.emp-row[data-kid="${karyawanId}"]`).css('background', '#eff6ff');
+
+    // Show spinner in right panel
+    $('#rightPanelContent').css({
+      display: 'block',
+      padding: '24px'
+    }).html(
+      '<div class="d-flex align-items-center justify-content-center" style="min-height:200px;">' +
+      '<div class="spinner-border spinner-border-sm text-primary me-2"></div>' +
+      '<span class="text-muted" style="font-size:13px;">Memuat...</span></div>'
+    );
+
+    const entries = allCutiData.filter(function(c) {
+      return c.karyawan_id == karyawanId;
+    });
+    const info = entries[0] || {};
+
+    $.ajax({
+      url: BASE_URL + 'Back_Cuti/api_get_sisa_cuti',
+      type: 'GET',
+      data: {
+        karyawan_id: karyawanId
+      },
+      dataType: 'json',
+      success: function(res) {
+        const sc = (res.status === 'success') ? res.data : null;
+        renderRightPanel(info, entries, sc);
+        if (sc) {
+          const hak = parseInt(sc.hak_cuti_tahunan) || 12;
+          const terpakai = parseInt(sc.cuti_terpakai) || 0;
+          const pct = Math.min(100, Math.round(terpakai / hak * 100));
+          $(`#quota-${karyawanId}`).html(
+            `<div style="font-size:11px;color:#374151;font-weight:600;">${terpakai} / ${hak} Hari</div>` +
+            `<div style="background:#e5e7eb;border-radius:4px;height:4px;margin-top:4px;">` +
+            `<div style="background:#6366f1;width:${pct}%;height:4px;border-radius:4px;"></div></div>`
+          );
+        }
+      },
+      error: function() {
+        renderRightPanel(info, entries, null);
+      }
+    });
+  }
+
+  function renderRightPanel(info, entries, sc) {
+    const sorted = entries.slice().sort(function(a, b) {
+      return new Date(b.tanggal_mulai) - new Date(a.tanggal_mulai);
+    });
+    const initials = (info.nama_karyawan || '?').split(' ').slice(0, 2).map(function(w) {
+      return w[0];
+    }).join('').toUpperCase();
+    let avatarHtml;
+    if (info.avatar && info.avatar !== '' && info.avatar !== '-' && info.avatar !== null) {
+      avatarHtml = `<img src="${BASE_URL}uploads/avatar/${info.avatar}" style="width:42px;height:42px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.outerHTML='<div style=\'width:42px;height:42px;border-radius:50%;background:#1e293b;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;\'>${initials}</div>'">`;
+    } else {
+      avatarHtml = `<div style="width:42px;height:42px;border-radius:50%;background:#1e293b;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;flex-shrink:0;">${initials}</div>`;
+    }
+
+    const hak = sc ? (sc.hak_cuti_tahunan || 0) : '—';
+    const bersama = sc ? (sc.total_cuti_bersama || 0) : '—';
+    const terpakai = sc ? (sc.cuti_terpakai || 0) : '—';
+    const sisa = sc ? (sc.sisa_cuti || 0) : '—';
+
+    // Histori list
+    let historiHtml = '';
+    if (sorted.length === 0) {
+      historiHtml = '<div class="text-center text-muted py-3" style="font-size:13px;">Belum ada riwayat cuti</div>';
+    } else {
+      sorted.forEach(function(e) {
+        let badge;
+        if (e.status_approval === 'approved') {
+          badge = `<span style="background:#dcfce7;color:#166534;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;"><i class="bx bx-check-circle"></i> Approved</span>`;
+        } else if (e.status_approval === 'rejected') {
+          badge = `<span style="background:#fee2e2;color:#991b1b;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;"><i class="bx bx-x-circle"></i> Rejected</span>`;
+        } else {
+          badge = `<span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;"><i class="bx bx-time-five"></i> Pending</span>`;
+        }
+        const isSelected = e.cuti_id == selectedCutiId;
+        historiHtml += `
+          <div class="histori-item" data-cuti-id="${e.cuti_id}"
+            style="display:flex;align-items:center;padding:6px 10px;border:1.5px solid ${isSelected ? '#93c5fd' : '#f1f5f9'};border-radius:8px;margin-bottom:4px;cursor:pointer;background:${isSelected ? '#eff6ff' : '#fff'};transition:all .15s;"
+            onclick="selectCutiDetail(${e.cuti_id})"
+            onmouseenter="if(${e.cuti_id}!=selectedCutiId){this.style.borderColor='#e2e8f0';this.style.background='#f8fafc';}"
+            onmouseleave="if(${e.cuti_id}!=selectedCutiId){this.style.borderColor='#f1f5f9';this.style.background='#fff';}">
+            <div style="width:28px;height:28px;border-radius:6px;background:#eff6ff;display:flex;align-items:center;justify-content:center;color:#6366f1;margin-right:8px;flex-shrink:0;">
+              <i class="bx bx-calendar" style="font-size:14px;"></i>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:600;font-size:12px;color:#1e293b;">${formatDate(e.tanggal_mulai)}</div>
+              <div style="font-size:10px;color:#64748b;margin-top:1px;">${e.jumlah_hari} Hari &bull; ${getJenisLabel(e.jenis_cuti)}</div>
+            </div>
+            <div style="margin-right:6px;">${badge}</div>
+            <i class="bx bx-chevron-right" style="color:#cbd5e1;font-size:14px;flex-shrink:0;"></i>
+          </div>`;
+      });
+    }
+
+    const html = `
+      <!-- Identity -->
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        ${avatarHtml}
+        <div>
+          <div style="font-weight:700;font-size:14px;color:#1e293b;margin-bottom:2px;">${info.nama_karyawan || '-'}</div>
+          <div style="font-size:11px;color:#64748b;margin-bottom:4px;display:flex;align-items:center;gap:4px;"><i class="bx bx-id-card"></i> NIP: ${info.nip || '-'}</div>
+          <span style="background:#f1f5f9;color:#475569;font-size:10px;padding:1px 8px;border-radius:20px;display:inline-flex;align-items:center;gap:3px;"><i class="bx bx-building-house"></i>${info.nama_jabatan || '-'}</span>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;">
+        <div style="border:1px solid #e5e7eb;border-radius:8px;padding:6px 4px;text-align:center;">
+          <div style="font-size:8px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;">HAK CUTI</div>
+          <div style="font-size:18px;font-weight:700;color:#1e293b;line-height:1;">${hak}</div>
+        </div>
+        <div style="border:1px solid #e5e7eb;border-radius:8px;padding:6px 4px;text-align:center;">
+          <div style="font-size:8px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;">BERSAMA</div>
+          <div style="font-size:18px;font-weight:700;color:#1e293b;line-height:1;">${bersama}</div>
+        </div>
+        <div style="border:1px solid #e5e7eb;border-radius:8px;padding:6px 4px;text-align:center;">
+          <div style="font-size:8px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;">TERPAKAI</div>
+          <div style="font-size:18px;font-weight:700;color:#ef4444;line-height:1;">${terpakai}</div>
+        </div>
+        <div style="border:1px solid #e5e7eb;border-radius:8px;padding:6px 4px;text-align:center;">
+          <div style="font-size:8px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px;">SISA</div>
+          <div style="font-size:18px;font-weight:700;color:#1e293b;line-height:1;">${sisa}</div>
+        </div>
+      </div>
+
+      <!-- Histori -->
+      <div style="font-size:9px;font-weight:700;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">HISTORI PENGAJUAN</div>
+      <div id="historiList">${historiHtml}</div>
+
+      <!-- Detail section -->
+      <div id="detailSection" style="display:none;margin-top:4px;"></div>
+    `;
+
+    $('#rightPanelContent').css({
+      display: 'block',
+      padding: '16px'
+    }).html(html);
+  }
+
+  function getJenisLabel(jenis) {
+    const map = {
+      'tahunan': 'Tahunan',
+      'sakit': 'Sakit',
+      'izin': 'Izin Khusus',
+      'cuti_bersama': 'Cuti Bersama',
+      'lainnya': 'Lainnya'
+    };
+    return map[jenis] || jenis;
+  }
+
   function getStatusBadge(status) {
     const badges = {
       'pending': '<span class="badge bg-warning"><i class="bx bx-time-five me-1"></i>Pending</span>',
@@ -278,48 +427,166 @@
     return badges[status] || '<span class="badge bg-secondary">Unknown</span>';
   }
 
-  /**
-   * Get jenis cuti badge HTML with icons and larger fonts
-   */
   function getJenisBadge(jenis) {
     const badges = {
       'tahunan': '<span class="badge bg-info"><i class="bx bx-calendar me-1"></i>Tahunan</span>',
       'sakit': '<span class="badge bg-warning"><i class="bx bx-plus-medical me-1"></i>Sakit</span>',
       'izin': '<span class="badge bg-secondary"><i class="bx bx-message-square-detail me-1"></i>Izin</span>',
       'lainnya': '<span class="badge bg-dark"><i class="bx bx-dots-horizontal-rounded me-1"></i>Lainnya</span>',
-      'cuti_bersama': '<span class="badge" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i class="bx bx-group me-1"></i>Bersama</span>'
+      'cuti_bersama': '<span class="badge" style="background:#d97706;"><i class="bx bx-group me-1"></i>Bersama</span>'
     };
     return badges[jenis] || '<span class="badge bg-secondary">' + jenis + '</span>';
+  }
+
+  function selectCutiDetail(cutiId) {
+    selectedCutiId = cutiId;
+    // Highlight history item
+    $('.histori-item').css({
+      background: '#fff',
+      'border-color': '#f1f5f9'
+    });
+    $(`.histori-item[data-cuti-id="${cutiId}"]`).css({
+      background: '#eff6ff',
+      'border-color': '#93c5fd'
+    });
+
+    const item = allCutiData.find(function(c) {
+      return c.cuti_id == cutiId;
+    });
+    if (!item) return;
+
+    const dateRange = `${formatDate(item.tanggal_mulai)} &ndash; ${formatDate(item.tanggal_selesai)}`;
+
+    // Pengganti
+    let penggantiHtml = '';
+    if (item.nama_karyawan_pengganti) {
+      const initsP = item.nama_karyawan_pengganti.split(' ').slice(0, 1).map(function(w) {
+        return w[0];
+      }).join('').toUpperCase();
+      penggantiHtml = `
+        <div style="margin-bottom:14px;">
+          <div style="font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">KARYAWAN PENGGANTI</div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:34px;height:34px;border-radius:50%;background:#94a3b8;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:12px;flex-shrink:0;">${initsP}</div>
+            <div>
+              <div style="font-weight:600;font-size:13px;color:#1e293b;">${item.nama_karyawan_pengganti}</div>
+              <div style="font-size:11px;color:#64748b;">NIP: ${item.nip_karyawan_pengganti || '-'}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // Status footer
+    let statusHtml = '';
+    if (item.status_approval === 'approved') {
+      statusHtml = `
+        <div style="background:#f0fdf4;border-radius:10px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <i class="bx bx-check-circle" style="font-size:20px;color:#059669;flex-shrink:0;"></i>
+            <div>
+              <span style="font-weight:600;color:#065f46;font-size:13px;">Approved</span>
+              ${item.approved_at ? `<span style="font-size:11px;color:#64748b;margin-left:6px;"><i class="bx bx-time me-1"></i>${formatDateTime(item.approved_at)}</span>` : ''}
+              ${item.nama_approver ? `<div style="font-size:12px;color:#047857;margin-top:2px;">Disetujui oleh <strong>${item.nama_approver}</strong>${item.jabatan_approver ? ' (' + item.jabatan_approver + ')' : ''}</div>` : ''}
+            </div>
+          </div>
+        </div>`;
+    } else if (item.status_approval === 'rejected') {
+      statusHtml = `
+        <div style="background:#fff5f5;border-radius:10px;padding:12px 14px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:${item.rejection_reason ? '8px' : '0'};">
+            <i class="bx bx-x-circle" style="font-size:20px;color:#dc2626;flex-shrink:0;"></i>
+            <div>
+              <span style="font-weight:600;color:#991b1b;font-size:13px;">Rejected</span>
+              ${item.approved_at ? `<span style="font-size:11px;color:#64748b;margin-left:6px;"><i class="bx bx-time me-1"></i>${formatDateTime(item.approved_at)}</span>` : ''}
+              ${item.nama_approver ? `<div style="font-size:12px;color:#991b1b;margin-top:2px;">Diproses oleh <strong>${item.nama_approver}</strong></div>` : ''}
+            </div>
+          </div>
+          ${item.rejection_reason ? `<div style="font-size:12px;color:#991b1b;font-style:italic;padding-left:28px;">"${item.rejection_reason}"</div>` : ''}
+        </div>`;
+    } else {
+      statusHtml = `
+        <div style="background:#fffbeb;border-radius:10px;padding:12px 14px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <i class="bx bx-time-five" style="font-size:20px;color:#d97706;flex-shrink:0;"></i>
+            <span style="font-weight:600;color:#92400e;font-size:13px;">Menunggu Persetujuan</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-success" onclick="approveCuti(${item.cuti_id})" style="font-size:12px;"><i class="bx bx-check me-1"></i>Approve</button>
+            <button class="btn btn-sm btn-danger" onclick="showRejectModal(${item.cuti_id})" style="font-size:12px;"><i class="bx bx-x me-1"></i>Tolak</button>
+            <button class="btn btn-sm btn-warning" onclick="showEditForm(${item.cuti_id})" style="font-size:12px;"><i class="bx bx-edit me-1"></i>Edit</button>
+          </div>
+        </div>`;
+    }
+
+    $('#detailSection').html(`
+      <hr style="border-color:#f1f5f9;margin:0 0 14px;">
+      <div style="font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">RINCIAN CUTI TERPILIH</div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="width:32px;height:32px;border-radius:8px;background:#eff6ff;display:flex;align-items:center;justify-content:center;color:#6366f1;flex-shrink:0;">
+            <i class="bx bx-calendar"></i>
+          </div>
+          <div>
+            <div style="font-weight:600;font-size:13px;color:#1e293b;">${dateRange}</div>
+            <div style="font-size:11px;color:#64748b;">Tanggal Cuti</div>
+          </div>
+        </div>
+        <span style="background:#6366f1;color:#fff;font-size:12px;font-weight:600;padding:4px 14px;border-radius:20px;flex-shrink:0;">${item.jumlah_hari} Hari</span>
+      </div>
+
+      ${item.keterangan ? `
+      <div style="margin-bottom:14px;">
+        <div style="font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">ALASAN / KETERANGAN</div>
+        <div style="font-size:13px;color:#d97706;font-style:italic;">"${item.keterangan}"</div>
+      </div>` : ''}
+
+      ${penggantiHtml}
+      ${statusHtml}
+    `).show();
+
+    // Scroll into view
+    const $panel = $('#panelKanan');
+    const $detail = $('#detailSection');
+    if ($detail.length && $panel.length) {
+      $panel.animate({
+        scrollTop: $panel.scrollTop() + $detail.offset().top - $panel.offset().top - 16
+      }, 250);
+    }
+  }
+
+  /**
+   * Update summary cards
+   */
+  function updateSummary(data) {
+    const total = data.length;
+    const pending = data.filter(function(item) {
+      return item.status_approval === 'pending';
+    }).length;
+    const approved = data.filter(function(item) {
+      return item.status_approval === 'approved';
+    }).length;
+    const rejected = data.filter(function(item) {
+      return item.status_approval === 'rejected';
+    }).length;
+    $('#totalPengajuan').text(total);
+    $('#totalPending').text(pending);
+    $('#totalApproved').text(approved);
+    $('#totalRejected').text(rejected);
   }
 
   /**
    * Get action buttons based on status
    */
   function getActionButtons(item) {
+    const styleBase = 'display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:6px;border:none;cursor:pointer;margin:1px;font-size:14px;';
+    const btnApprove = `<button type="button" style="${styleBase}background:#059669;color:#fff;" onclick="approveCuti(${item.cuti_id})" title="Approve"><i class="bx bx-check"></i></button>`;
+    const btnReject = `<button type="button" style="${styleBase}background:#dc2626;color:#fff;" onclick="showRejectModal(${item.cuti_id})" title="Tolak"><i class="bx bx-x"></i></button>`;
+    const btnEdit = `<button type="button" style="${styleBase}background:#d97706;color:#fff;" onclick="showEditForm(${item.cuti_id})" title="Edit"><i class="bx bx-edit"></i></button>`;
     if (item.status_approval === 'pending') {
-      return `
-                <div class="btn-group" role="group">
-                    <button type="button" class="btn btn-sm btn-success" onclick="approveCuti(${item.cuti_id})" title="Approve">
-                        <i class="bx bx-check"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-danger" onclick="showRejectModal(${item.cuti_id})" title="Reject">
-                        <i class="bx bx-x"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-warning" onclick="showEditForm(${item.cuti_id})" title="Edit">
-                        <i class="bx bx-edit"></i>
-                    </button>
-                    <button type="button" class="btn btn-sm btn-info" onclick="showDetail(${item.cuti_id})" title="Detail">
-                        <i class="bx bx-info-circle"></i>
-                    </button>
-                </div>
-            `;
-    } else {
-      return `
-                <button type="button" class="btn btn-sm btn-info" onclick="showDetail(${item.cuti_id})" title="Detail">
-                    <i class="bx bx-info-circle"></i> Detail
-                </button>
-            `;
+      return `<div style="display:flex;justify-content:center;gap:2px;">${btnApprove}${btnReject}${btnEdit}</div>`;
     }
+    return '';
   }
 
   /**
@@ -375,6 +642,11 @@
                 showConfirmButton: false
               });
               loadCutiData();
+              if (selectedKaryawanId) {
+                setTimeout(function() {
+                  selectKaryawan(selectedKaryawanId);
+                }, 600);
+              }
             } else {
               showError(response.message);
             }
@@ -432,6 +704,11 @@
             showConfirmButton: false
           });
           loadCutiData();
+          if (selectedKaryawanId) {
+            setTimeout(function() {
+              selectKaryawan(selectedKaryawanId);
+            }, 600);
+          }
         } else {
           showError(response.message);
         }
@@ -445,226 +722,170 @@
   }
 
   /**
-   * Show detail modal
-   */
-  function showDetail(cutiId) {
-    // Find the cuti data
-    $.ajax({
-      url: BASE_URL + 'Back_Cuti/api_get_all',
-      type: 'GET',
-      dataType: 'json',
-      success: function(response) {
-        if (response.status === 'success') {
-          const item = response.data.find(c => c.cuti_id == cutiId);
-          if (item) {
-            // Load sisa cuti if jenis_cuti is tahunan
-            if (item.jenis_cuti === 'tahunan') {
-              loadSisaCutiForDetail(item);
-            } else {
-              renderDetailModal(item, null);
-            }
-          }
-        }
-      }
-    });
-  }
-
-  /**
-   * Load sisa cuti for detail modal
-   */
-  function loadSisaCutiForDetail(item) {
-    $.ajax({
-      url: BASE_URL + 'Back_Cuti/api_get_sisa_cuti',
-      type: 'GET',
-      data: {
-        karyawan_id: item.karyawan_id
-      },
-      dataType: 'json',
-      success: function(response) {
-        if (response.status === 'success') {
-          renderDetailModal(item, response.data);
-        } else {
-          renderDetailModal(item, null);
-        }
-      },
-      error: function() {
-        renderDetailModal(item, null);
-      }
-    });
-  }
-
-  /**
-   * Render detail modal content
+   * Render detail modal content (kept for edit modal reuse)
    */
   function renderDetailModal(item, sisaCutiData) {
-    const statusBadge = getStatusBadge(item.status_approval);
-    const jenisBadge = getJenisBadge(item.jenis_cuti);
-
-    let approvalInfo = '';
-    if (item.status_approval === 'approved') {
-      const approverInfo = item.nama_approver ?
-        `<div class="mt-2" style="background:rgba(16,185,129,.10); padding:8px 12px; border-radius:6px;">
-            <small class="text-muted" style="font-size:11px;">Disetujui Oleh:</small><br>
-            <strong style="color:#047857; font-size:13px;">${item.nama_approver}</strong>
-            <span class="text-muted" style="font-size:11px;"> &bull; ${item.jabatan_approver || ''}</span>
-           </div>` : '';
-      approvalInfo = `
-                <!-- Status Approved Card -->
-                <div class="card border-0" style="background: linear-gradient(135deg, #d1fae5 0%, #ecfdf5 100%); border-left: 4px solid #10b981; border-radius: 12px;">
-                    <div class="card-body p-3">
-                        <div class="d-flex align-items-start">
-                            <i class="bx bx-check-circle" style="font-size: 28px; color: #059669; margin-right: 12px; flex-shrink:0;"></i>
-                            <div class="flex-grow-1">
-                                <h6 class="mb-1" style="color: #047857; font-weight: 700; font-size: 14px;">Status: Disetujui</h6>
-                                ${item.approved_at ? '<small class="text-muted" style="font-size: 12px;">Tanggal: ' + formatDateTime(item.approved_at) + '</small>' : ''}
-                                ${approverInfo}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-    } else if (item.status_approval === 'rejected') {
-      const rejectorInfo = item.nama_approver ?
-        `<div class="mt-2" style="background:rgba(239,68,68,.08); padding:8px 12px; border-radius:6px;">
-            <small class="text-muted" style="font-size:11px;">Diproses Oleh:</small><br>
-            <strong style="color:#991b1b; font-size:13px;">${item.nama_approver}</strong>
-            <span class="text-muted" style="font-size:11px;"> &bull; ${item.jabatan_approver || ''}</span>
-           </div>` : '';
-      approvalInfo = `
-                <!-- Status Rejected Card -->
-                <div class="card border-0" style="background: linear-gradient(135deg, #fee2e2 0%, #fef2f2 100%); border-left: 4px solid #ef4444; border-radius: 12px;">
-                    <div class="card-body p-3">
-                        <div class="d-flex align-items-start">
-                            <i class="bx bx-x-circle" style="font-size: 28px; color: #dc2626; margin-right: 12px; margin-top: 2px; flex-shrink:0;"></i>
-                            <div class="flex-grow-1">
-                                <h6 class="mb-1" style="color: #991b1b; font-weight: 700; font-size: 14px;">Status: Ditolak</h6>
-                                ${item.approved_at ? '<small class="text-muted d-block mb-2" style="font-size: 12px;">Tanggal: ' + formatDateTime(item.approved_at) + '</small>' : ''}
-                                ${item.rejection_reason ? '<div class="mt-2" style="background: rgba(239, 68, 68, 0.1); padding: 10px; border-radius: 6px;"><small class="text-muted d-block mb-1" style="font-size: 11px;">Alasan Penolakan:</small><p class="mb-0" style="color: #991b1b; font-size: 13px;">' + item.rejection_reason + '</p></div>' : ''}
-                                ${rejectorInfo}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
+    // Build avatar
+    const initials = item.nama_karyawan ?
+      item.nama_karyawan.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase() :
+      '?';
+    const avatarColors = ['#6366f1', '#0891b2', '#059669', '#d97706', '#7c3aed', '#e11d48'];
+    const avatarBg = avatarColors[initials.charCodeAt(0) % avatarColors.length];
+    let avatarHtml;
+    if (item.avatar && item.avatar !== '' && item.avatar !== '-' && item.avatar !== null) {
+      avatarHtml = `<img src="${BASE_URL}uploads/avatar/${item.avatar}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;" alt="" onerror="this.src='${BASE_URL}assets_back/images/users/avatar-1.jpg'">`;
+    } else {
+      avatarHtml = `<div style="width:52px;height:52px;border-radius:50%;background:${avatarBg};display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px;flex-shrink:0;">${initials}</div>`;
     }
 
-    // Sisa Cuti Info (only for jenis_cuti = tahunan)
-    let sisaCutiInfo = '';
+    // Sisa cuti section
+    let sisaCutiSection = '';
     if (item.jenis_cuti === 'tahunan' && sisaCutiData) {
-      sisaCutiInfo = `
-            <!-- Sisa Cuti Card -->
-            <div class="card border-0 mb-3" style="background: linear-gradient(135deg, #fff3cd 0%, #fff9e6 100%); border-left: 4px solid #ffc107; border-radius: 12px;">
-                <div class="card-body p-3">
-                    <div class="d-flex align-items-start">
-                        <i class="bx bx-calendar-event" style="font-size: 28px; color: #f59e0b; margin-right: 12px; margin-top: 4px;"></i>
-                        <div class="flex-grow-1">
-                            <h6 class="mb-3" style="color: #92400e; font-weight: 700; font-size: 14px;">Informasi Sisa Cuti Tahunan</h6>
-                            <div class="row g-2">
-                                <div class="col-3 text-center">
-                                    <small class="text-muted d-block mb-1" style="font-size: 10px;">Hak Cuti</small>
-                                    <strong style="color: #059669; font-size: 15px;">${sisaCutiData.hak_cuti_tahunan} hari</strong>
-                                </div>
-                                <div class="col-3 text-center">
-                                    <small class="text-muted d-block mb-1" style="font-size: 10px;">Cuti Bersama</small>
-                                    <strong style="color: #f59e0b; font-size: 15px;">${sisaCutiData.total_cuti_bersama || 0} hari</strong>
-                                </div>
-                                <div class="col-3 text-center">
-                                    <small class="text-muted d-block mb-1" style="font-size: 10px;">Cuti Terpakai</small>
-                                    <strong style="color: #dc2626; font-size: 15px;">${sisaCutiData.cuti_terpakai} hari</strong>
-                                </div>
-                                <div class="col-3 text-center">
-                                    <small class="text-muted d-block mb-1" style="font-size: 10px;">Sisa Cuti</small>
-                                    <strong style="color: #2563eb; font-size: 15px;">${sisaCutiData.sisa_cuti} hari</strong>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+      sisaCutiSection = `
+        <div class="mb-3">
+          <div style="font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">SISA CUTI TAHUNAN</div>
+          <div class="row g-2">
+            <div class="col-3">
+              <div style="background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 6px;text-align:center;">
+                <div style="font-size:10px;color:#94a3b8;margin-bottom:2px;">Hak Cuti</div>
+                <div style="font-size:20px;font-weight:700;color:#1e293b;line-height:1.2;">${sisaCutiData.hak_cuti_tahunan}</div>
+                <div style="font-size:11px;color:#64748b;">hari</div>
+              </div>
             </div>
-      `;
+            <div class="col-3">
+              <div style="background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 6px;text-align:center;">
+                <div style="font-size:10px;color:#94a3b8;margin-bottom:2px;">Cuti Bersama</div>
+                <div style="font-size:20px;font-weight:700;color:#1e293b;line-height:1.2;">${sisaCutiData.total_cuti_bersama || 0}</div>
+                <div style="font-size:11px;color:#64748b;">hari</div>
+              </div>
+            </div>
+            <div class="col-3">
+              <div style="background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 6px;text-align:center;">
+                <div style="font-size:10px;color:#94a3b8;margin-bottom:2px;">Cuti Terpakai</div>
+                <div style="font-size:20px;font-weight:700;color:#ef4444;line-height:1.2;">${sisaCutiData.cuti_terpakai}</div>
+                <div style="font-size:11px;color:#64748b;">hari</div>
+              </div>
+            </div>
+            <div class="col-3">
+              <div style="background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 6px;text-align:center;">
+                <div style="font-size:10px;color:#94a3b8;margin-bottom:2px;">Sisa Cuti</div>
+                <div style="font-size:20px;font-weight:700;color:#1e293b;line-height:1.2;">${sisaCutiData.sisa_cuti}</div>
+                <div style="font-size:11px;color:#64748b;">hari</div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // Karyawan pengganti section
+    let penggantiSection = '';
+    if (item.nama_karyawan_pengganti) {
+      const initsP = item.nama_karyawan_pengganti.split(' ').slice(0, 1).map(w => w[0]).join('').toUpperCase();
+      penggantiSection = `
+        <div class="mb-3">
+          <div style="font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">KARYAWAN PENGGANTI</div>
+          <div class="d-flex align-items-center justify-content-between" style="background:#f8fafc;padding:12px 14px;border-radius:10px;border:1px solid #f1f5f9;">
+            <div class="d-flex align-items-center gap-3">
+              <div style="width:38px;height:38px;border-radius:50%;background:#94a3b8;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0;">${initsP}</div>
+              <div>
+                <div style="font-weight:600;font-size:14px;color:#1e293b;">${item.nama_karyawan_pengganti}</div>
+                <div style="font-size:12px;color:#64748b;">NIP: ${item.nip_karyawan_pengganti || '-'}</div>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <i class="bx bx-chevron-right" style="color:#cbd5e1;font-size:18px;"></i>
+              <div class="text-end">
+                <div style="font-size:11px;color:#94a3b8;">Jabatan</div>
+                <div style="font-size:13px;font-weight:600;color:#374151;">${item.jabatan_karyawan_pengganti || '-'}</div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // Status footer
+    let statusFooter = '';
+    if (item.status_approval === 'approved') {
+      statusFooter = `
+        <div style="background:#f0fdf4;border-radius:10px;padding:14px 16px;" class="d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bx bx-check-circle" style="font-size:24px;color:#059669;flex-shrink:0;"></i>
+            <div>
+              <div>
+                <span style="font-weight:600;color:#065f46;font-size:14px;">Status: Disetujui</span>
+                <span class="badge ms-1" style="background:#bbf7d0;color:#065f46;font-size:10px;">Admin</span>
+              </div>
+              ${item.approved_at ? `<div style="font-size:11px;color:#64748b;margin-top:2px;"><i class="bx bx-time me-1"></i>${formatDateTime(item.approved_at)}</div>` : ''}
+            </div>
+          </div>
+          ${item.nama_approver ? `
+          <div class="text-end">
+            <div style="font-size:11px;color:#94a3b8;">Disetujui Oleh</div>
+            <div style="font-weight:700;font-size:13px;color:#065f46;">${item.nama_approver}</div>
+          </div>` : ''}
+        </div>`;
+    } else if (item.status_approval === 'rejected') {
+      statusFooter = `
+        <div style="background:#fff5f5;border-radius:10px;padding:14px 16px;" class="d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bx bx-x-circle" style="font-size:24px;color:#dc2626;flex-shrink:0;"></i>
+            <div>
+              <div>
+                <span style="font-weight:600;color:#991b1b;font-size:14px;">Status: Ditolak</span>
+                <span class="badge ms-1" style="background:#fecaca;color:#991b1b;font-size:10px;">Admin</span>
+              </div>
+              ${item.approved_at ? `<div style="font-size:11px;color:#64748b;margin-top:2px;"><i class="bx bx-time me-1"></i>${formatDateTime(item.approved_at)}</div>` : ''}
+              ${item.rejection_reason ? `<div style="font-size:12px;color:#991b1b;margin-top:4px;font-style:italic;">&ldquo;${item.rejection_reason}&rdquo;</div>` : ''}
+            </div>
+          </div>
+          ${item.nama_approver ? `
+          <div class="text-end">
+            <div style="font-size:11px;color:#94a3b8;">Diproses Oleh</div>
+            <div style="font-weight:700;font-size:13px;color:#991b1b;">${item.nama_approver}</div>
+          </div>` : ''}
+        </div>`;
+    } else {
+      statusFooter = `
+        <div style="background:#fffbeb;border-radius:10px;padding:14px 16px;" class="d-flex align-items-center gap-2">
+          <i class="bx bx-time-five" style="font-size:24px;color:#d97706;flex-shrink:0;"></i>
+          <span style="font-weight:600;color:#92400e;font-size:14px;">Status: Menunggu Persetujuan</span>
+        </div>`;
     }
 
     const content = `
-            <!-- Karyawan Info Card -->
-            <div class="card border-0 mb-3" style="background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 12px;">
-                <div class="card-body p-3">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <div class="d-flex align-items-center mb-3">
-                                <div class="flex-shrink-0">
-                                    ${getAvatarHTML(item.avatar)}
-                                </div>
-                                <div class="flex-grow-1 ms-3">
-                                    <h5 class="mb-0" style="font-weight: 700; color: #1e293b;">${item.nama_karyawan}</h5>
-                                    <p class="text-muted mb-0" style="font-size: 13px;">NIP: ${item.nip || '-'}</p>
-                                </div>
-                            </div>
-                            <div>
-                                <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Jabatan</small>
-                                <span style="font-size: 14px; color: #475569;">${item.nama_jabatan || '-'}</span>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <small class="text-muted d-block mb-1" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Periode Cuti</small>
-                                <div class="d-flex align-items-center">
-                                    <i class="bx bx-calendar text-primary me-2" style="font-size: 18px;"></i>
-                                    <div>
-                                        <div style="font-size: 14px; font-weight: 600; color: #1e293b;">${formatDate(item.tanggal_mulai)}</div>
-                                        <small class="text-muted">s/d</small>
-                                        <div style="font-size: 14px; font-weight: 600; color: #1e293b;">${formatDate(item.tanggal_selesai)}</div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div>
-                                <small class="text-muted d-block" style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Jumlah Hari</small>
-                                <span class="badge bg-primary" style="font-size: 13px; padding: 6px 12px;">${item.jumlah_hari} hari</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            ${sisaCutiInfo}
-            
-            ${item.nama_karyawan_pengganti ? `
-            <!-- Karyawan Pengganti Card -->
-            <div class="card border-0 mb-3" style="background: linear-gradient(135deg, #e0f7fa 0%, #f0fdfa 100%); border-left: 4px solid #06b6d4; border-radius: 12px;">
-                <div class="card-body p-3">
-                    <div class="d-flex align-items-center mb-3">
-                        <i class="bx bx-user-check" style="font-size: 24px; color: #0891b2; margin-right: 10px;"></i>
-                        <h6 class="mb-0" style="color: #0e7490; font-weight: 700; font-size: 14px;">Karyawan Pengganti</h6>
-                    </div>
-                    <div class="row g-2">
-                        <div class="col-md-4">
-                            <small class="text-muted d-block" style="font-size: 11px;">Nama</small>
-                            <strong style="color: #164e63; font-size: 14px;">${item.nama_karyawan_pengganti}</strong>
-                        </div>
-                        <div class="col-md-4">
-                            <small class="text-muted d-block" style="font-size: 11px;">NIP</small>
-                            <span style="color: #475569; font-size: 13px;">${item.nip_karyawan_pengganti || '-'}</span>
-                        </div>
-                        <div class="col-md-4">
-                            <small class="text-muted d-block" style="font-size: 11px;">Jabatan</small>
-                            <span style="color: #475569; font-size: 13px;">${item.jabatan_karyawan_pengganti || '-'}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            ` : ''}
-            
-            <!-- Keterangan Card -->
-            <div class="card border-0 mb-3" style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px;">
-                <div class="card-body p-3">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-message-square-detail" style="font-size: 20px; color: #6366f1; margin-right: 8px;"></i>
-                        <h6 class="mb-0" style="color: #374151; font-weight: 700; font-size: 13px;">Keterangan</h6>
-                    </div>
-                    <p class="mb-0" style="color: #4b5563; font-size: 14px; line-height: 1.6;">${item.keterangan || '-'}</p>
-                </div>
-            </div>
-            ${approvalInfo}
-        `;
+      <!-- Employee header -->
+      <div class="d-flex align-items-center justify-content-between mb-4">
+        <div class="d-flex align-items-center gap-3">
+          ${avatarHtml}
+          <div>
+            <h5 style="font-weight:700;color:#1e293b;margin-bottom:2px;font-size:16px;">${item.nama_karyawan}</h5>
+            <div style="font-size:12px;color:#64748b;margin-bottom:6px;">NIP: ${item.nip || '-'}</div>
+            <span style="background:#f1f5f9;color:#475569;font-size:11px;padding:3px 10px;border-radius:20px;display:inline-flex;align-items:center;gap:4px;"><i class="bx bx-building-house"></i>${item.nama_jabatan || '-'}</span>
+          </div>
+        </div>
+        <div class="text-end" style="flex-shrink:0;margin-left:12px;">
+          <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px;display:inline-block;">
+            <div style="font-size:12px;color:#374151;margin-bottom:3px;"><i class="bx bx-calendar me-1" style="color:#6366f1;"></i>${formatDate(item.tanggal_mulai)} &ndash; ${formatDate(item.tanggal_selesai)}</div>
+            <div style="font-size:10px;color:#94a3b8;margin-bottom:8px;">Periode Cuti</div>
+            <span style="background:#6366f1;color:#fff;font-size:12px;font-weight:600;padding:4px 14px;border-radius:20px;">${item.jumlah_hari} Hari</span>
+          </div>
+        </div>
+      </div>
+
+      ${sisaCutiSection}
+
+      ${penggantiSection}
+
+      <!-- Keterangan -->
+      <div class="mb-3">
+        <div style="font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;"><i class="bx bx-file-blank me-1"></i>KETERANGAN</div>
+        <div style="background:#f8fafc;border-radius:10px;padding:12px 14px;font-size:13px;color:#4b5563;font-style:italic;">
+          &ldquo;${item.keterangan || '-'}&rdquo;
+        </div>
+      </div>
+
+      ${statusFooter}
+    `;
 
     $('#modalDetailBody').html(content);
     $('#modalDetailCuti').modal('show');
@@ -1117,6 +1338,11 @@
               });
               $('#modalEditCuti').modal('hide');
               loadCutiData(); // Reload table
+              if (selectedKaryawanId) {
+                setTimeout(function() {
+                  selectKaryawan(selectedKaryawanId);
+                }, 600);
+              }
             } else {
               Swal.fire({
                 icon: 'error',

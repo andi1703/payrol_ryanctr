@@ -17,7 +17,8 @@ class Back_Karyawan extends CI_Controller
   public function index()
   {
     try {
-      $karyawans = $this->M_Karyawan->getAllKaryawan();
+      // Load ALL karyawan (active + nonaktif/resign) for management view
+      $karyawans = $this->M_Karyawan->getAllKaryawanWithStatus();
     } catch (Exception $e) {
       $karyawans = [];
       log_message('error', 'Error loading karyawan: ' . $e->getMessage());
@@ -29,6 +30,35 @@ class Back_Karyawan extends CI_Controller
     ];
 
     $this->load->view('back/karyawan/V_Karyawan', $data);
+  }
+
+  public function toggle_status()
+  {
+    $this->db->db_debug = FALSE;
+    if (ob_get_length()) ob_clean();
+    header('Content-Type: application/json');
+
+    $id = $this->input->post('id');
+    if (empty($id)) {
+      echo json_encode(['status' => 'error', 'message' => 'ID tidak ditemukan']);
+      return;
+    }
+
+    // Get current status before toggle so we can return new status
+    $karyawan = $this->M_Karyawan->get_by_id_any($id);
+    if (!$karyawan) {
+      echo json_encode(['status' => 'error', 'message' => 'Data karyawan tidak ditemukan']);
+      return;
+    }
+
+    $ok = $this->M_Karyawan->toggleStatus($id);
+    if ($ok) {
+      $new_status = ($karyawan['active'] == 'Y') ? 'N' : 'Y';
+      $label = ($new_status == 'Y') ? 'Aktif' : 'Nonaktif (Resign)';
+      echo json_encode(['status' => 'success', 'new_status' => $new_status, 'message' => 'Status karyawan diubah menjadi ' . $label]);
+    } else {
+      echo json_encode(['status' => 'error', 'message' => 'Gagal mengubah status karyawan']);
+    }
   }
 
   public function get_all_json()

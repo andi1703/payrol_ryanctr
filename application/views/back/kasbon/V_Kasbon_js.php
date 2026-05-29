@@ -24,10 +24,77 @@
 
   // ── Format input Rupiah (Rp 50.000.000) ───────────────────────
   function format_input_rupiah(input) {
-    var raw = $(input).val().replace(/[^0-9]/g, '');
+    var $el = typeof input === 'string' ? $(input) : $(input);
+    var raw = $el.val().replace(/[^0-9]/g, '');
     var num = parseInt(raw, 10) || 0;
     $('#inp-jumlah').val(num); // simpan nilai murni ke hidden
-    $(input).val(num > 0 ? 'Rp ' + num.toLocaleString('id-ID') : '');
+    $el.val(num > 0 ? 'Rp ' + num.toLocaleString('id-ID') : '');
+  }
+
+  // ── Jabatan Multiselect ────────────────────────────────────────
+  function load_jabatan_multiselect() {
+    $.ajax({
+      url: BASE + 'Back_Jabatan/get_all',
+      type: 'GET',
+      dataType: 'json',
+      success: function(rows) {
+        var html = '';
+        (rows || []).forEach(function(r) {
+          var name = esc(r.jabatan || '');
+          html += '<label class="jabatan-checkbox-item">' +
+            '<input type="checkbox" class="jabatan-cb" value="' + name + '" data-label="' + name + '">' +
+            '<span>' + name + '</span></label>';
+        });
+        $('#jabatanCheckboxList').html(html || '<div class="p-2 text-muted small">Tidak ada jabatan</div>');
+      },
+      error: function() {
+        $('#jabatanCheckboxList').html('<div class="p-2 text-danger small">Gagal memuat jabatan</div>');
+      }
+    });
+  }
+
+  // ── Global karyawan cache ───────────────────────────────────
+  var _allKaryawanRows = [];
+
+  function updateJabatanFilterValue() {
+    var checked = [],
+      labels = [];
+    $('#jabatanCheckboxList input.jabatan-cb:checked').each(function() {
+      checked.push($(this).val());
+      labels.push($(this).data('label'));
+    });
+    $('#filterJabatan').val(checked.join(','));
+    var $label = $('#jabatanTriggerLabel');
+    $('#jabatanSelectedCount').remove();
+    if (checked.length === 0) {
+      $label.text('- Semua Jabatan -');
+    } else if (checked.length === 1) {
+      $label.text(labels[0]);
+    } else {
+      $label.text(labels[0] + ', ...');
+      $label.after('<span class="jabatan-trigger-count" id="jabatanSelectedCount">+' + (checked.length - 1) + '</span>');
+    }
+    // Filter dropdown karyawan berdasarkan jabatan terpilih
+    filter_karyawan_by_jabatan(checked);
+  }
+
+  function filter_karyawan_by_jabatan(jabatanArr) {
+    var filtered = jabatanArr.length === 0 ?
+      _allKaryawanRows :
+      _allKaryawanRows.filter(function(r) {
+        return jabatanArr.indexOf(r.jabatan) !== -1;
+      });
+    var opts = '<option value="">-- Semua Karyawan --</option>';
+    filtered.forEach(function(r) {
+      opts += '<option value="' + r.id + '">' + esc(r.nama) + (r.nip ? ' (' + esc(r.nip) + ')' : '') + '</option>';
+    });
+    var $sel = $('#filterKaryawan');
+    if ($sel.hasClass('select2-hidden-accessible')) {
+      $sel.val('').trigger('change');
+      $sel.html(opts).trigger('change');
+    } else {
+      $sel.html(opts);
+    }
   }
 
   // ── Load Karyawan Options ─────────────────────────────────────
@@ -53,10 +120,12 @@
       type: 'GET',
       dataType: 'json',
       success: function(rows) {
+        _allKaryawanRows = rows || [];
+
         // Filter list (#filterKaryawan)
         if ($('#filterKaryawan').length) {
           var optsFilter = '<option value="">-- Semua Karyawan --</option>';
-          (rows || []).forEach(function(r) {
+          _allKaryawanRows.forEach(function(r) {
             optsFilter += '<option value="' + r.id + '">' + esc(r.nama) + (r.nip ? ' (' + esc(r.nip) + ')' : '') + '</option>';
           });
           $('#filterKaryawan').html(optsFilter);
@@ -96,59 +165,77 @@
     var status = $('#filterStatus').val();
     var id_karyawan = $('#filterKaryawan').val();
 
+    $('#tbody-kasbon').html('<tr><td colspan="9" class="text-center text-muted py-4"><i class="bx bx-loader bx-spin me-1"></i>Memuat data...</td></tr>');
+
     $.ajax({
       url: BASE + 'Back_Kasbon/get_data',
       type: 'GET',
       data: {
         status: status,
-        id_karyawan: id_karyawan
+        id_karyawan: id_karyawan,
+        jabatan: $('#filterJabatan').val()
       },
       dataType: 'json',
       success: function(rows) {
         if (!rows || rows.length === 0) {
-          $('#tbody-kasbon').html('<tr><td colspan="10" class="text-center text-muted py-4">Tidak ada data</td></tr>');
+          $('#tbody-kasbon').html('<tr><td colspan="9" class="text-center text-muted py-4">Tidak ada data kasbon</td></tr>');
           return;
         }
 
         var html = '';
         rows.forEach(function(r, i) {
-          var bayar = parseInt(r.tenor) - parseInt(r.sisa_termin);
-          var pct = r.tenor > 0 ? Math.round(bayar / r.tenor * 100) : 0;
-          var badgeClass = r.status === 'aktif' ? 'bg-success' : 'bg-secondary';
+          var totalBayar = parseFloat(r.jumlah) - parseFloat(r.sisa);
+          var cicilanKe = parseInt(r.tenor) - parseInt(r.sisa_termin);
+          var isLunas = r.status === 'lunas';
+
+          var badgeStatus = isLunas ?
+            '<span class="badge badge-final-soft">LUNAS</span>' :
+            '<span class="badge badge-aktif-soft">AKTIF</span>';
+
+          var cicilanLabel = cicilanKe > 0 ?
+            '<span class="cicilan-badge">CICILAN KE-' + cicilanKe + '</span>' :
+            '';
+
+          var tglPengajuan = r.tanggal ? new Date(r.tanggal).toLocaleDateString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          }) : '-';
 
           html += '<tr>' +
-            '<td>' + (i + 1) + '</td>' +
+            '<td class="text-center"><input type="checkbox" class="chk-kasbon" value="' + r.id + '"></td>' +
+            '<td class="text-center">' + (i + 1) + '</td>' +
             '<td>' +
-            '<div class="fw-bold">' + esc(r.nama_karyawan) + '</div>' +
-            '<small class="text-muted">' + esc(r.jabatan || '') + '</small>' +
+            '<div class="fw-semibold nama-kasbon">' + esc(r.nama_karyawan) + '</div>' +
+            '<div class="jabatan-kasbon">' + esc(r.jabatan || '') + '</div>' +
             '</td>' +
-            '<td>' + (r.tanggal ? r.tanggal.slice(0, 10) : '-') + '</td>' +
-            '<td class="text-primary fw-bold">' + rupiah(r.jumlah) + '</td>' +
-            '<td class="text-center">' + r.tenor + (r.jenis_cicilan === 'mingguan' ? ' mgg' : ' bln') + '</td>' +
-            '<td class="text-warning fw-bold">' + rupiah(r.cicilan) + '<br><small class="text-muted">' + (r.jenis_cicilan === 'mingguan' ? '/minggu' : '/bulan') + '</small></td>' +
-            '<td class="text-danger fw-bold">' + rupiah(r.sisa) + '</td>' +
-            '<td style="min-width:100px;">' +
-            '<div class="progress" style="height:6px">' +
-            '<div class="progress-bar bg-success" style="width:' + pct + '%"></div>' +
-            '</div>' +
-            '<small class="text-muted">' + bayar + '/' + r.tenor + '</small>' +
-            '</td>' +
-            '<td><span class="badge ' + badgeClass + '">' + r.status.toUpperCase() + '</span></td>' +
+            '<td><span class="fw-semibold text-dark" style="font-size:13px">' + tglPengajuan + '</span></td>' +
+            '<td><span class="text-success fw-bold">' + rupiah(r.jumlah) + '</span></td>' +
             '<td>' +
-            '<a href="' + BASE + 'Back_Kasbon/detail/' + r.id + '" class="btn btn-info btn-sm py-0 px-1" title="Detail">' +
-            '<i class="bx bx-show"></i>' +
-            '</a> ' +
+            '<div class="text-danger fw-bold">' + rupiah(totalBayar) + '</div>' +
+            cicilanLabel +
+            '</td>' +
+            '<td class="fw-bold">' + rupiah(r.sisa) + '</td>' +
+            '<td>' + badgeStatus + '</td>' +
+            '<td class="text-center">' +
+            '<div class="aksi-grup">' +
+            '<button class="aksi-btn aksi-tambah" onclick="buka_modal_tambah(' + r.id_karyawan + ',\'' + esc(r.nama_karyawan) + '\')" title="Tambah Kasbon"><i class="bx bx-plus"></i></button>' +
             (r.status === 'aktif' ?
-              '<a href="' + BASE + 'Back_Kasbon/form?id=' + r.id + '" class="btn btn-warning btn-sm py-0 px-1" title="Edit">' +
-              '<i class="bx bx-edit"></i></a> ' :
-              '') +
-            '<button class="btn btn-danger btn-sm py-0 px-1" onclick="hapus_kasbon(' + r.id + ')" title="Hapus">' +
-            '<i class="bx bx-trash"></i>' +
-            '</button>' +
+              '<button class="aksi-btn aksi-bayar" onclick="buka_modal_bayar_list(' + r.id + ',' + r.id_karyawan + ',' + (parseInt(r.tenor) - parseInt(r.sisa_termin) + 1) + ',\'' + esc(r.nama_karyawan) + '\',' + r.sisa + ')" title="Bayar Cicilan"><i class="bx bx-dollar-circle"></i></button>' :
+              ''
+            ) +
+            '<button class="aksi-btn aksi-detail" onclick="buka_detail_kasbon(' + r.id + ')" title="Detail"><i class="bx bx-show"></i></button>' +
+            '<button class="aksi-btn aksi-hapus" onclick="hapus_kasbon(' + r.id + ')" title="Hapus"><i class="bx bx-trash"></i></button>' +
+            '</div>' +
             '</td>' +
             '</tr>';
         });
         $('#tbody-kasbon').html(html);
+
+        // Check-all toggle
+        $('#chk-all').off('change').on('change', function() {
+          $('.chk-kasbon').prop('checked', $(this).is(':checked'));
+        });
       },
       error: function() {
         Swal.fire('Error!', 'Gagal memuat data', 'error');
@@ -161,41 +248,97 @@
     window.location.href = BASE + 'Back_Kasbon/form';
   }
 
+  // ── Modal Tambah Kasbon dari List ────────────────────────────
+  function buka_modal_tambah(id_karyawan, nama) {
+    $('#tk-id-karyawan').val(id_karyawan);
+    $('#modalTambahLabel').text('Tambah Kasbon — ' + nama);
+    $('#tk-tanggal').val(new Date().toISOString().split('T')[0]);
+    $('#tk-nominal-display').val('');
+    $('#tk-nominal').val('');
+    $('#tk-keterangan').val('');
+    $('#modalTambahKasbon').modal('show');
+  }
+
+  function simpan_kasbon_modal() {
+    var id_karyawan = $('#tk-id-karyawan').val();
+    var tanggal = $('#tk-tanggal').val();
+    var keterangan = $('#tk-keterangan').val();
+    var raw = $('#tk-nominal-display').val().replace(/[^0-9]/g, '');
+    var jumlah = parseInt(raw, 10) || 0;
+    $('#tk-nominal').val(jumlah);
+
+    if (!tanggal || jumlah <= 0) {
+      Swal.fire('Peringatan', 'Tanggal dan Nominal wajib diisi', 'warning');
+      return;
+    }
+
+    Swal.fire({
+      title: 'Simpan Kasbon?',
+      text: 'Pastikan data sudah benar.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Ya, Simpan',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#4f46e5',
+      cancelButtonColor: '#6c757d'
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      $.ajax({
+        url: BASE + 'Back_Kasbon/save',
+        type: 'POST',
+        data: {
+          stat: 'add',
+          id: '',
+          id_karyawan: id_karyawan,
+          tanggal: tanggal,
+          jumlah: jumlah,
+          keterangan: keterangan
+        },
+        dataType: 'json',
+        success: function(res) {
+          if (res.status === 'success') {
+            $('#modalTambahKasbon').modal('hide');
+            Swal.fire({
+                icon: 'success',
+                title: 'Berhasil!',
+                text: res.message,
+                timer: 1800,
+                showConfirmButton: false
+              })
+              .then(function() {
+                load_data();
+                load_summary();
+              });
+          } else {
+            Swal.fire({
+              icon: 'error',
+              title: 'Gagal!',
+              text: res.message
+            });
+          }
+        },
+        error: function() {
+          Swal.fire('Error!', 'Terjadi kesalahan pada server', 'error');
+        }
+      });
+    });
+  }
+
   // ── Simpan Kasbon (dari V_Kasbon_form.php) ────────────────────
   function simpan_kasbon() {
     var id_karyawan = $('#inp-karyawan').val();
     var tanggal = $('#inp-tanggal').val();
-    var jumlah = $('#inp-jumlah').val();
-    var tenor = $('#inp-tenor').val();
-    var jenis_cicilan = $('#inp-jenis-cicilan').val() || 'bulanan';
-    var mode_cicilan = $('input[name="mode_cicilan"]:checked').val() || 'auto';
-    var cicilan_detail = $('#inp-cicilan-detail').val();
     var keterangan = $('#inp-keterangan').val();
     var stat = $('#inp-stat').val();
     var id = $('#inp-id').val();
 
-    if (!id_karyawan || !tanggal || !jumlah || !tenor) {
+    // Pastikan nilai hidden #inp-jumlah ter-update dari display
+    format_input_rupiah('#inp-jumlah-display');
+    var jumlah = $('#inp-jumlah').val();
+
+    if (!id_karyawan || !tanggal || !jumlah || jumlah == 0) {
       Swal.fire('Peringatan', 'Semua field bertanda * wajib diisi', 'warning');
       return;
-    }
-
-    // Validasi mode manual
-    if (mode_cicilan === 'manual') {
-      var detail = [];
-      try {
-        detail = JSON.parse(cicilan_detail || '[]');
-      } catch (e) {}
-      if (detail.length === 0) {
-        Swal.fire('Peringatan', 'Mode manual: isi nominal tiap cicilan terlebih dahulu', 'warning');
-        return;
-      }
-      var totalManual = detail.reduce(function(a, b) {
-        return a + b;
-      }, 0);
-      if (totalManual !== parseFloat(jumlah)) {
-        Swal.fire('Peringatan', 'Total cicilan manual (' + rupiah(totalManual) + ') belum sama dengan total pinjaman (' + rupiah(jumlah) + ')', 'warning');
-        return;
-      }
     }
 
     Swal.fire({
@@ -219,10 +362,6 @@
           id_karyawan: id_karyawan,
           tanggal: tanggal,
           jumlah: jumlah,
-          tenor: tenor,
-          jenis_cicilan: jenis_cicilan,
-          mode_cicilan: mode_cicilan,
-          cicilan_detail: mode_cicilan === 'manual' ? cicilan_detail : '',
           keterangan: keterangan
         },
         dataType: 'json',
@@ -246,6 +385,181 @@
           Swal.fire('Error!', 'Terjadi kesalahan pada server', 'error');
         }
       });
+    });
+  }
+
+  // ── Modal Detail Kasbon ───────────────────────────────────────
+  function buka_detail_kasbon(id_kasbon) {
+    // Reset modal
+    $('#mdTimeline').html('<div class="text-center text-muted py-5"><i class="bx bx-loader bx-spin" style="font-size:28px"></i></div>');
+    $('#mdNama').text('—');
+    $('#mdJabatan').text('');
+    $('#mdTotalKasbon').text('Rp 0');
+    $('#mdTotalBayar').text('Rp 0');
+    $('#mdSisa').text('Rp 0');
+    $('#modalDetailKasbon').modal('show');
+
+    // Fetch data kasbon dulu, lalu log
+    $.ajax({
+      url: BASE + 'Back_Kasbon/get_by_id',
+      type: 'POST',
+      data: {
+        id: id_kasbon
+      },
+      dataType: 'json'
+    }).done(function(res) {
+      var kasbon = (res && res.data) ? res.data : {};
+      $.ajax({
+        url: BASE + 'Back_Kasbon/get_log',
+        type: 'GET',
+        data: {
+          id_kasbon: id_kasbon
+        },
+        dataType: 'json'
+      }).done(function(log) {
+        log = log || [];
+
+        $('#mdNama').text(kasbon.nama_karyawan || '—');
+        $('#mdJabatan').text(kasbon.jabatan || '');
+
+        var totalBayar = 0;
+        log.forEach(function(l) {
+          if (l.tipe !== 'tambah') totalBayar += parseFloat(l.nominal) || 0;
+        });
+        var totalKasbon = parseFloat(kasbon.jumlah) || 0;
+        var sisa = Math.max(totalKasbon - totalBayar, 0);
+
+        $('#mdTotalKasbon').text('Rp ' + totalKasbon.toLocaleString('id-ID'));
+        $('#mdTotalBayar').text('Rp ' + totalBayar.toLocaleString('id-ID'));
+        $('#mdSisa').text('Rp ' + sisa.toLocaleString('id-ID'));
+
+        var html = '';
+
+        // Pembayaran cicilan & tambah kasbon (terbaru di atas)
+        var logSorted = log.slice().reverse();
+        logSorted.forEach(function(l) {
+          var isTambah = l.tipe === 'tambah';
+          var isLunas = !isTambah && l.sisa_setelah <= 0;
+          var tgl = l.created_at ? new Date(l.created_at).toLocaleDateString('id-ID', {
+            day: '2-digit',
+            month: 'short'
+          }) : '-';
+          if (isTambah) {
+            html += '<div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #f1f5f9">' +
+              '<div style="width:36px;height:36px;border-radius:9px;background:#fee2e2;display:flex;align-items:center;justify-content:center;flex-shrink:0">' +
+              '<i class="bx bx-trending-down" style="color:#ef4444;font-size:17px"></i>' +
+              '</div>' +
+              '<div style="flex:1;min-width:0">' +
+              '<div style="font-weight:700;font-size:13px;color:#111827">Tambah Kasbon</div>' +
+              '<div style="font-size:11px;color:#6b7280;margin-top:1px">' + esc(l.keterangan || '-') + '</div>' +
+              '</div>' +
+              '<div style="text-align:right;flex-shrink:0">' +
+              '<div style="font-weight:700;font-size:13px;color:#ef4444">-' + rupiah(l.nominal) + '</div>' +
+              '<div style="font-size:11px;color:#94a3b8;margin-top:1px">' + tgl + '</div>' +
+              '</div>' +
+              '</div>';
+          } else {
+            html += '<div style="display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #f1f5f9">' +
+              '<div style="width:36px;height:36px;border-radius:9px;background:#e0f9f0;display:flex;align-items:center;justify-content:center;flex-shrink:0">' +
+              '<i class="bx bx-trending-up" style="color:#0d9488;font-size:17px"></i>' +
+              '</div>' +
+              '<div style="flex:1;min-width:0">' +
+              '<div style="font-weight:700;font-size:13px;color:#111827">Pembayaran' + (isLunas ? ' <span style="background:#dcfce7;color:#16a34a;font-size:10px;padding:2px 6px;border-radius:4px;font-weight:700">Lunas</span>' : '') + '</div>' +
+              '<div style="font-size:11px;color:#6b7280;margin-top:1px">Cicilan ke-' + l.cicilan_ke + '</div>' +
+              '</div>' +
+              '<div style="text-align:right;flex-shrink:0">' +
+              '<div style="font-weight:700;font-size:13px;color:#16a34a">+' + rupiah(l.nominal) + '</div>' +
+              '<div style="font-size:11px;color:#94a3b8;margin-top:1px">' + tgl + '</div>' +
+              '</div>' +
+              '</div>';
+          }
+        });
+
+        // Pinjaman awal (paling bawah)
+        var tglPinjam = kasbon.tanggal ? new Date(kasbon.tanggal).toLocaleDateString('id-ID', {
+          day: '2-digit',
+          month: 'short'
+        }) : '-';
+        html += '<div style="display:flex;align-items:center;gap:14px;padding:12px 0">' +
+          '<div style="width:36px;height:36px;border-radius:9px;background:#fee2e2;display:flex;align-items:center;justify-content:center;flex-shrink:0">' +
+          '<i class="bx bx-trending-down" style="color:#ef4444;font-size:17px"></i>' +
+          '</div>' +
+          '<div style="flex:1;min-width:0">' +
+          '<div style="font-weight:700;font-size:13px;color:#111827">Kasbon</div>' +
+          '<div style="font-size:11px;color:#6b7280;margin-top:1px">' + esc(kasbon.keterangan || '-') + '</div>' +
+          '</div>' +
+          '<div style="text-align:right;flex-shrink:0">' +
+          '<div style="font-weight:700;font-size:13px;color:#ef4444">-' + rupiah(kasbon.jumlah) + '</div>' +
+          '<div style="font-size:11px;color:#94a3b8;margin-top:1px">' + tglPinjam + '</div>' +
+          '</div>' +
+          '</div>';
+
+        $('#mdTimeline').html(html);
+      }).fail(function() {
+        $('#mdTimeline').html('<div class="text-center text-danger py-4">Gagal memuat log</div>');
+      });
+    }).fail(function() {
+      $('#mdTimeline').html('<div class="text-center text-danger py-4">Gagal memuat data</div>');
+    });
+  }
+
+  // ── Modal Bayar dari List ─────────────────────────────────────
+  function buka_modal_bayar_list(id_kasbon, id_karyawan, cicilan_ke, nama, sisa) {
+    $('#mb-id-kasbon').val(id_kasbon);
+    $('#mb-id-karyawan').val(id_karyawan);
+    $('#modalBayarLabel').text('Cicilan ke-' + cicilan_ke + ': ' + nama);
+    // Pre-fill nominal dengan sisa, format rupiah
+    var sisa_num = parseFloat(sisa) || 0;
+    $('#mb-nominal').val(sisa_num > 0 ? 'Rp ' + sisa_num.toLocaleString('id-ID') : '0');
+    $('#mb-catatan').val('');
+    $('#modalBayarKasbon').modal('show');
+  }
+
+  function proses_bayar_modal() {
+    var id_kasbon = $('#mb-id-kasbon').val();
+    var id_karyawan = $('#mb-id-karyawan').val();
+    var nominalRaw = $('#mb-nominal').val().replace(/[^0-9]/g, '');
+    var nominal = parseInt(nominalRaw, 10) || 0;
+    var catatan = $('#mb-catatan').val();
+    var bulanIni = new Date().toISOString().slice(0, 7);
+
+    if (nominal <= 0) {
+      Swal.fire('Peringatan', 'Nominal pembayaran harus lebih dari 0', 'warning');
+      return;
+    }
+
+    $('#modalBayarKasbon').modal('hide');
+
+    $.ajax({
+      url: BASE + 'Back_Kasbon/bayar_cicilan',
+      type: 'POST',
+      data: {
+        id_kasbon: id_kasbon,
+        id_karyawan: id_karyawan,
+        periode: bulanIni,
+        nominal: nominal,
+        catatan: catatan
+      },
+      dataType: 'json',
+      success: function(res) {
+        if (res.status === 'success') {
+          Swal.fire({
+            icon: 'success',
+            title: 'Berhasil!',
+            text: res.message,
+            timer: 1800,
+            showConfirmButton: false
+          }).then(function() {
+            load_data();
+            load_summary();
+          });
+        } else {
+          Swal.fire('Gagal!', res.message, 'error');
+        }
+      },
+      error: function() {
+        Swal.fire('Error!', 'Terjadi kesalahan pada server', 'error');
+      }
     });
   }
 
@@ -470,6 +784,7 @@
     var cicilan = Math.round(jumlah / tenor);
     $('#inp-cicilan').val(rupiah(cicilan));
     $('#lbl-jumlah').text(rupiah(jumlah));
+    $('#lbl-jumlah-preview').text(rupiah(jumlah) + ' · ' + tenor + ' ' + (jenis === 'mingguan' ? 'minggu' : 'bulan') + ' · ' + rupiah(cicilan) + '/' + (jenis === 'mingguan' ? 'minggu' : 'bln'));
 
     var html = '';
     var sisa = jumlah;
@@ -544,21 +859,95 @@
     });
   }
 
+  // ── Filter tabs ───────────────────────────────────────────────
+  function setKasbonFilter(val, el) {
+    $('#filterStatus').val(val);
+    $('.filter-tab').removeClass('active');
+    $(el).addClass('active');
+    load_data();
+  }
+
+  function resetFilter() {
+    // Reset jabatan
+    $('#jabatanCheckboxList input.jabatan-cb').prop('checked', false);
+    $('#filterJabatan').val('');
+    $('#jabatanTriggerLabel').text('- Semua Jabatan -');
+    $('#jabatanSelectedCount').remove();
+    $('#jabatanMultiselectPanel').removeClass('open');
+    $('#jabatanMultiselectTrigger').removeClass('active');
+    $('#jabatanChevron').removeClass('bx-chevron-up').addClass('bx-chevron-down');
+    // Reset karyawan (kembalikan semua)
+    filter_karyawan_by_jabatan([]);
+    if ($('#filterKaryawan').hasClass('select2-hidden-accessible')) {
+      $('#filterKaryawan').val('').trigger('change');
+    } else {
+      $('#filterKaryawan').val('');
+    }
+    load_data();
+  }
+
+  function cetak_kasbon() {
+    var params = new URLSearchParams({
+      status: $('#filterStatus').val(),
+      id_karyawan: $('#filterKaryawan').val(),
+      jabatan: $('#filterJabatan').val()
+    });
+    window.open(BASE + 'Back_Kasbon/print_kasbon?' + params.toString(), '_blank');
+  }
+
   // ── Boot per halaman ──────────────────────────────────────────
   $(document).ready(function() {
     // Halaman list
     if ($('#tbl-kasbon').length) {
-      // Select2 untuk filter Status
-      if ($('#filterStatus').length) {
+      // Select2 untuk filter Status (hanya jika elemen <select>, bukan hidden)
+      if ($('#filterStatus').is('select')) {
         $('#filterStatus').select2({
           minimumResultsForSearch: Infinity,
           width: '100%',
           placeholder: '-- Semua Status --'
         });
       }
+      load_jabatan_multiselect();
       load_karyawan_options();
       load_data();
       load_summary();
+
+      // Jabatan multiselect events
+      $(document).on('click', '#jabatanMultiselectTrigger', function(e) {
+        e.stopPropagation();
+        $('#jabatanMultiselectPanel').toggleClass('open');
+        $(this).toggleClass('active');
+        $('#jabatanChevron').toggleClass('bx-chevron-down bx-chevron-up');
+      });
+      $(document).on('click', function(e) {
+        if (!$(e.target).closest('#jabatanMultiselectWrapper').length) {
+          $('#jabatanMultiselectPanel').removeClass('open');
+          $('#jabatanMultiselectTrigger').removeClass('active');
+          $('#jabatanChevron').removeClass('bx-chevron-up').addClass('bx-chevron-down');
+        }
+      });
+      $(document).on('click', '#jabatanSelectAll', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        $('#jabatanCheckboxList input.jabatan-cb').prop('checked', true);
+        updateJabatanFilterValue();
+      });
+      $(document).on('click', '#jabatanClearAll', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        $('#jabatanCheckboxList input.jabatan-cb').prop('checked', false);
+        updateJabatanFilterValue();
+      });
+      $(document).on('change', '#jabatanCheckboxList input.jabatan-cb', function() {
+        updateJabatanFilterValue();
+      });
+
+      // Format rupiah saat mengetik di modal nominal
+      $(document).on('input', '#mb-nominal, #tk-nominal-display', function() {
+        var raw = $(this).val().replace(/[^0-9]/g, '');
+        var num = parseInt(raw, 10) || 0;
+        $(this).val(num > 0 ? 'Rp ' + num.toLocaleString('id-ID') : '');
+      });
     }
 
     // Halaman laporan

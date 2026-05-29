@@ -62,14 +62,25 @@
             <div class="dropdown d-inline-block user-dropdown">
                 <button type="button" class="btn header-item waves-effect" id="page-header-user-dropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                     <img class="rounded-circle header-profile-user" src="<?php echo base_url() ?>assets_back/images/users/avatar-2.jpg" alt="Header Avatar">
-                    <span class="d-none d-xl-inline-block ml-1"></span>
+                    <span class="d-none d-xl-inline-block ml-1" style="font-size:13px;font-weight:600;">
+                        <?php echo htmlspecialchars($this->session->userdata('nama') ?: 'Admin'); ?>
+                    </span>
                     <i class="mdi mdi-chevron-down d-none d-xl-inline-block"></i>
                 </button>
 
                 <div class="dropdown-menu dropdown-menu-right">
-                    <!-- item-->
-                    <a href="<?php echo base_url() ?>profile" class="dropdown-item" href="#"><i class="ri-user-line align-middle mr-1"></i> Profile
-                        <a class="dropdown-item text-danger" href="<?php echo base_url() ?>logout"><i class="ri-shut-down-line align-middle mr-1 text-danger"></i> Logout</a>
+                    <div class="dropdown-item-text py-2 px-3">
+                        <p class="mb-0" style="font-size:12px;font-weight:700;color:#1e293b;">
+                            <?php echo htmlspecialchars($this->session->userdata('nama') ?: '-'); ?>
+                        </p>
+                        <p class="mb-0" style="font-size:11px;color:#64748b;">
+                            <?php echo htmlspecialchars($this->session->userdata('nama_role') ?: ''); ?>
+                        </p>
+                    </div>
+                    <div class="dropdown-divider"></div>
+                    <a class="dropdown-item text-danger" href="<?php echo base_url('logout'); ?>">
+                        <i class="ri-shut-down-line align-middle mr-1 text-danger"></i> Logout
+                    </a>
                 </div>
             </div>
 

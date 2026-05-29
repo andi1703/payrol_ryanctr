@@ -382,23 +382,21 @@ class M_Absen extends CI_Model
       if ($kategori_absen == 'backup') {
         $karyawan_yang_diganti = isset($data['karyawan_backup_untuk']) ? $data['karyawan_backup_untuk'] : null;
 
-        if (!$karyawan_yang_diganti) {
-          return ['status' => 'error', 'message' => 'Karyawan yang akan digantikan harus dipilih'];
-        }
-
         // Cek apakah karyawan yang akan digantikan sudah scan masuk untuk kategori apapun hari ini
         // (karena jika dia sudah masuk, tidak perlu backup)
-        if ($this->cek_sudah_scan_masuk($karyawan_yang_diganti, $tanggal)) {
-          // Ambil nama karyawan yang diganti untuk pesan error
-          $this->db->select('nama');
-          $this->db->where('id', $karyawan_yang_diganti);
-          $karyawan_diganti_data = $this->db->get('tb_karyawan')->row_array();
-          $nama_diganti = !empty($karyawan_diganti_data['nama']) ? $karyawan_diganti_data['nama'] : 'Karyawan';
+        if ($karyawan_yang_diganti) {
+          if ($this->cek_sudah_scan_masuk($karyawan_yang_diganti, $tanggal)) {
+            // Ambil nama karyawan yang diganti untuk pesan error
+            $this->db->select('nama');
+            $this->db->where('id', $karyawan_yang_diganti);
+            $karyawan_diganti_data = $this->db->get('tb_karyawan')->row_array();
+            $nama_diganti = !empty($karyawan_diganti_data['nama']) ? $karyawan_diganti_data['nama'] : 'Karyawan';
 
-          return [
-            'status' => 'error',
-            'message' => 'Tidak dapat melakukan absen backup! ' . $nama_diganti . ' sudah scan masuk hari ini. Absen backup hanya untuk karyawan yang tidak masuk.'
-          ];
+            return [
+              'status' => 'error',
+              'message' => 'Tidak dapat melakukan absen backup! ' . $nama_diganti . ' sudah scan masuk hari ini. Absen backup hanya untuk karyawan yang tidak masuk.'
+            ];
+          }
         }
       }
 
