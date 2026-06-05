@@ -1,4 +1,4 @@
-﻿<?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
+<?php defined('BASEPATH') or exit('No direct script access allowed'); ?>
 <!DOCTYPE html>
 <html lang="id">
 
@@ -731,9 +731,9 @@
     }
 
     /* SCANMANUAL */
-    #manualInput {
+    /* #manualInput {
       display: none;
-    }
+    } */
 
     #formIjin,
     #formSakit,

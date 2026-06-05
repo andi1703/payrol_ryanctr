@@ -122,9 +122,9 @@ class M_Absen extends CI_Model
    */
   public function get_absensi_aktif($karyawan_id, $tanggal, $kategori_absen = null)
   {
-    // NIGHT SHIFT FIX: Cari dalam 48 jam terakhir untuk manual check-out
-    // Range lebih lama untuk cover kasus karyawan lupa check-out
-    $batas_waktu = date('Y-m-d H:i:s', strtotime('-48 hours'));
+    // 18 jam: selaras dengan batas yang digunakan di cek_absen_belum_pulang
+    // Cukup untuk shift malam terpanjang, tidak menangkap sesi stale dari hari sebelumnya
+    $batas_waktu = date('Y-m-d H:i:s', strtotime('-18 hours'));
 
     $this->db->where('karyawan_id', $karyawan_id);
     $this->db->where('jam_scan_masuk >=', $batas_waktu);
@@ -303,18 +303,30 @@ class M_Absen extends CI_Model
     // Get day break time untuk karyawan ini
     $day_break_time = $this->get_day_break_time($karyawan_id);
 
-    // Hitung batas waktu pencarian
-    // CHANGED: Dari 48 jam ke 24 jam untuk menghindari konflik dengan shift berikutnya
-    // Shift malam normal: masuk 19:00, pulang 04:15 (9 jam 15 menit)
-    // Batas 24 jam cukup untuk cover shift malam yang terlambat check-out
-    $batas_waktu = date('Y-m-d H:i:s', strtotime('-24 hours'));
+    // Batas 18 jam: cukup untuk shift malam terpanjang + toleransi lembur,
+    // tapi cukup pendek agar sesi lupa-pulang dari hari-hari sebelumnya tidak ikut terdeteksi.
+    $max_shift_jam = 18;
+    $batas_waktu   = date('Y-m-d H:i:s', strtotime("-{$max_shift_jam} hours"));
 
+    // Auto-close sesi yang lebih tua dari batas_waktu (lupa absen pulang hari sebelumnya)
+    $this->db->set('jam_scan_pulang',  "DATE_ADD(jam_scan_masuk, INTERVAL 9 HOUR)", false);
+    $this->db->set('durasi_kerja', 540);
+    $this->db->set('keterangan', "CONCAT(IFNULL(keterangan,''), IF(keterangan IS NULL OR keterangan = '', '', ' | '), '[Auto-closed: lupa absen pulang]')", false);
+    $this->db->where('karyawan_id', $karyawan_id);
+    $this->db->where('jam_scan_pulang IS NULL', null, false);
+    $this->db->where('jam_scan_masuk IS NOT NULL', null, false);
+    $this->db->where('jam_scan_masuk <', $batas_waktu);
+    if ($kategori_absen !== null) {
+      $this->db->where('kategori_absen', $kategori_absen);
+    }
+    $this->db->update($this->table);
+
+    // Cari sesi yang benar-benar masih aktif (dalam 18 jam terakhir)
     $this->db->where('karyawan_id', $karyawan_id);
     $this->db->where('jam_scan_masuk IS NOT NULL', null, false);
     $this->db->where('jam_scan_pulang IS NULL', null, false);
     $this->db->where('jam_scan_masuk >=', $batas_waktu);
 
-    // Jika kategori spesifik, cari yang sesuai kategori
     if ($kategori_absen !== null) {
       $this->db->where('kategori_absen', $kategori_absen);
     }
@@ -325,7 +337,6 @@ class M_Absen extends CI_Model
     $absen = $this->db->get($this->table)->row_array();
 
     if ($absen) {
-      // Tambahkan info day break time dan effective date
       $absen['day_break_time'] = $day_break_time;
       $absen['effective_date'] = $this->calculate_effective_date($absen['jam_scan_masuk'], $day_break_time);
     }

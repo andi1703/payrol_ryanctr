@@ -231,10 +231,11 @@ class Back_Absen extends CI_Controller
       return;
     }
 
-    // NIGHT SHIFT FIX: Cari records dalam 48 jam terakhir yang belum check-out
-    // Ini memungkinkan karyawan shift malam (masuk tgl 25 jam 19:00) untuk 
-    // check-out di tanggal berikutnya (tgl 26 jam 04:15)
-    $batas_waktu = date('Y-m-d H:i:s', strtotime('-48 hours'));
+    // Cari records dalam 18 jam terakhir (cukup untuk shift malam terpanjang ~9-10 jam + toleransi).
+    // Sengaja dikurangi dari 48 jam agar sesi lupa-pulang dari hari-hari sebelumnya
+    // tidak ikut muncul sebagai "sesi aktif" sehingga karyawan tidak terjebak di popup
+    // multi-session saat ingin absen hari ini.
+    $batas_waktu = date('Y-m-d H:i:s', strtotime('-18 hours'));
 
     $this->db->where('karyawan_id', $karyawan_id);
     $this->db->where('jam_scan_masuk >=', $batas_waktu);
