@@ -137,6 +137,22 @@ class Back_Pelanggaran extends CI_Controller
       return;
     }
 
+    // Validasi: "Telat" dan "Telat > 30 Menit" tidak boleh double di hari yang sama
+    $exclude_id = ($this->input->post('stat') === 'edit') ? $this->input->post('id') : null;
+    $konflik = $this->M_Pelanggaran->get_konflik_telat(
+      $this->input->post('karyawan_id'),
+      $this->input->post('tanggal'),
+      $this->input->post('kategori_id'),
+      $exclude_id
+    );
+    if ($konflik) {
+      echo json_encode([
+        'status'  => 'error',
+        'message' => 'Karyawan sudah memiliki catatan "' . $konflik['nama_kategori'] . '" pada tanggal tersebut. Kategori Telat tidak boleh dobel dalam satu hari.'
+      ]);
+      return;
+    }
+
     $nominal = $kat['is_custom']
       ? (float)str_replace('.', '', $this->input->post('nominal') ?: '0')
       : (float)$kat['nominal'];
@@ -252,16 +268,20 @@ class Back_Pelanggaran extends CI_Controller
       return;
     }
 
-    // Ambil semua record absensi yang telat pada bulan ini
-    $absen_rows = $this->db
-      ->select('karyawan_id, tanggal, durasi_keterlambatan')
+    // Ambil absensi telat sesi REGULAR (normal) saja.
+    // Sesi lembur, backup, dll tidak dihitung poin keterlambatan.
+    // GROUP BY karyawan_id+tanggal + MAX durasi untuk antisipasi scan ganda di sesi yang sama.
+    $absen_raw = $this->db
+      ->select('karyawan_id, tanggal, MAX(durasi_keterlambatan) AS durasi_keterlambatan')
       ->where('status_kehadiran', 'telat')
+      ->where('kategori_absen',   'normal')
       ->where('durasi_keterlambatan >', 0)
       ->where('MONTH(tanggal)', $bulan)
       ->where('YEAR(tanggal)',  $tahun)
+      ->group_by('karyawan_id, tanggal')
       ->get('tb_absensi')->result_array();
 
-    if (empty($absen_rows)) {
+    if (empty($absen_raw)) {
       echo json_encode([
         'status' => 'success', 'inserted' => 0,
         'message' => 'Tidak ada data keterlambatan pada periode ini'
@@ -285,7 +305,7 @@ class Back_Pelanggaran extends CI_Controller
     $inserted = 0;
     $user_id  = $this->session->userdata('user_id') ?: null;
 
-    foreach ($absen_rows as $ab) {
+    foreach ($absen_raw as $ab) {
       $key = $ab['karyawan_id'] . '_' . $ab['tanggal'];
       if (isset($existing[$key])) continue; // sudah ada, skip
 
@@ -302,6 +322,7 @@ class Back_Pelanggaran extends CI_Controller
         'created_by'  => $user_id,
       ]);
       $inserted++;
+      $existing[$key] = true; // tandai sudah diproses agar tidak insert ganda dalam satu run
     }
 
     echo json_encode([

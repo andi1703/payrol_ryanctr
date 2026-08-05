@@ -318,6 +318,20 @@
                     pointHoverRadius: 6
                   },
                   {
+                    label: 'Alfa (Tidak Masuk)',
+                    data: res.alfa || [],
+                    borderColor: '#ff4d4f',
+                    backgroundColor: 'rgba(255,77,79,0.08)',
+                    fill: true,
+                    tension: 0.4,
+                    borderWidth: 2.5,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#ff4d4f',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointHoverRadius: 6
+                  },
+                  {
                     label: 'Backup',
                     data: res.backup || [],
                     borderColor: '#f6c23e',
@@ -369,6 +383,7 @@
                       label: function(context) {
                         var map = {
                           'Total Hadir': 'Hadir',
+                          'Alfa (Tidak Masuk)': 'Alfa',
                           'Backup': 'Backup',
                           'Overtime': 'Overtime'
                         };

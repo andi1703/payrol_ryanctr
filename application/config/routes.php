@@ -90,6 +90,14 @@ $route['jam-kerja/edit/(:num)'] = 'Back_JamKerja/edit/$1';
 $route['Back_RoleMenu']        = 'Back_RoleMenu/index';
 $route['Back_RoleMenu/toggle'] = 'Back_RoleMenu/toggle';
 
+// ===== WA API SETTING ROUTES =====
+$route['Back_WaApiSetting']          = 'Back_WaApiSetting/index';
+$route['Back_WaApiSetting/api_get']  = 'Back_WaApiSetting/api_get';
+$route['Back_WaApiSetting/api_save'] = 'Back_WaApiSetting/api_save';
+
+// ===== WA CHANNEL ROUTES =====
+$route['Back_Penggajian_Bulanan/api_wa_channel_config'] = 'Back_Penggajian_Bulanan/api_wa_channel_config';
+
 // ===== USER / ADMIN ROUTES =====
 $route['Back_User']                        = 'Back_User/index';
 $route['Back_User/get_detail_ajax/(:num)'] = 'Back_User/get_detail_ajax/$1';

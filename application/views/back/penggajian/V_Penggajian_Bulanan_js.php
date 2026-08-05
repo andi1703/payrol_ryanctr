@@ -481,45 +481,84 @@
       kirimAutoOtomatis(ids);
     });
 
-    // ── Mode Otomatis: kirim via WA Service ───────────────────────────────────
+    // ── Mode Otomatis: kirim berdasarkan mode setting ─────────────────────────
 
     function kirimAutoOtomatis(ids) {
-      // Cek status WA service dulu
-      $.get(BASE + 'Back_Penggajian_Bulanan/api_wa_service_status')
+      $.get(BASE + 'Back_Penggajian_Bulanan/api_wa_channel_config')
         .done(function(res) {
-          if (!res.is_ready) {
+          var mode = (res && res.mode) ? res.mode : 'wa_service';
+
+          if (mode === 'wa_api_token') {
+            if (!res.is_ready) {
+              Swal.fire({
+                title: 'Token WA API Belum Lengkap',
+                html: '<p class="mb-2">Mode kirim saat ini: <strong>Token WA API</strong>.</p>' +
+                  '<p class="text-muted small mb-0">Silakan isi API URL dan token di menu Setting Token WA API terlebih dahulu.</p>',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Buka Setting WA API',
+                cancelButtonText: 'Tutup',
+              }).then(function(r) {
+                if (r.isConfirmed) window.open(BASE + 'Back_WaApiSetting', '_blank');
+              });
+              return;
+            }
+
             Swal.fire({
-              title: 'WA Service Belum Aktif',
-              html: 'Status: <strong>' + (res.status || 'offline') + '</strong><br>' +
-                '<p class="mt-2 mb-0 text-muted small">Jalankan <code>node server.js</code> di folder <code>wa-service</code> terlebih dahulu, ' +
-                'lalu scan QR code di halaman Setup WA.</p>',
-              icon: 'warning',
+              title: 'Kirim Otomatis via Token WA API?',
+              html: '<p>Akan mengirim <strong>' + ids.length + '</strong> slip gaji ke WhatsApp karyawan menggunakan mode Token WA API.</p>' +
+                '<p class="text-muted small mb-0">Proses berjalan di background, harap tunggu hingga selesai.</p>',
+              icon: 'question',
               showCancelButton: true,
-              confirmButtonText: 'Buka Setup WA',
-              cancelButtonText: 'Tutup',
+              confirmButtonText: '<i class="bx bxl-whatsapp me-1"></i>Ya, Kirim Sekarang',
+              cancelButtonText: 'Batal',
+              confirmButtonColor: '#25d366',
             }).then(function(r) {
-              if (r.isConfirmed) window.open(BASE + 'Back_Penggajian_Bulanan/wa_setup', '_blank');
+              if (!r.isConfirmed) return;
+              eksekusiAutoSend(ids);
             });
             return;
           }
 
-          // Konfirmasi
-          Swal.fire({
-            title: 'Kirim Otomatis via WA?',
-            html: '<p>Akan mengirim <strong>' + ids.length + '</strong> slip gaji (teks + PDF) langsung ke WhatsApp karyawan.</p>' +
-              '<p class="text-muted small mb-0">Proses berjalan di background, harap tunggu hingga selesai.</p>',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: '<i class="bx bxl-whatsapp me-1"></i>Ya, Kirim Sekarang',
-            cancelButtonText: 'Batal',
-            confirmButtonColor: '#25d366',
-          }).then(function(r) {
-            if (!r.isConfirmed) return;
-            eksekusiAutoSend(ids);
-          });
+          // Default: mode WA Service, cek status service dulu
+          $.get(BASE + 'Back_Penggajian_Bulanan/api_wa_service_status')
+            .done(function(statusRes) {
+              if (!statusRes.is_ready) {
+                Swal.fire({
+                  title: 'WA Service Belum Aktif',
+                  html: 'Status: <strong>' + (statusRes.status || 'offline') + '</strong><br>' +
+                    '<p class="mt-2 mb-0 text-muted small">Jalankan <code>node server.js</code> di folder <code>wa-service</code> terlebih dahulu, ' +
+                    'lalu scan QR code di halaman Setup WA.</p>',
+                  icon: 'warning',
+                  showCancelButton: true,
+                  confirmButtonText: 'Buka Setup WA',
+                  cancelButtonText: 'Tutup',
+                }).then(function(r) {
+                  if (r.isConfirmed) window.open(BASE + 'Back_Penggajian_Bulanan/wa_setup', '_blank');
+                });
+                return;
+              }
+
+              Swal.fire({
+                title: 'Kirim Otomatis via WA?',
+                html: '<p>Akan mengirim <strong>' + ids.length + '</strong> slip gaji (teks + PDF) langsung ke WhatsApp karyawan.</p>' +
+                  '<p class="text-muted small mb-0">Proses berjalan di background, harap tunggu hingga selesai.</p>',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: '<i class="bx bxl-whatsapp me-1"></i>Ya, Kirim Sekarang',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#25d366',
+              }).then(function(r) {
+                if (!r.isConfirmed) return;
+                eksekusiAutoSend(ids);
+              });
+            })
+            .fail(function() {
+              Swal.fire('WA Service Offline', 'Gagal menjangkau WA Service. Pastikan sudah dijalankan.', 'error');
+            });
         })
         .fail(function() {
-          Swal.fire('WA Service Offline', 'Gagal menjangkau WA Service. Pastikan sudah dijalankan.', 'error');
+          Swal.fire('Setting WA Tidak Tersedia', 'Gagal membaca konfigurasi mode WA. Silakan coba lagi.', 'error');
         });
     }
 

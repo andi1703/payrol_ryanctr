@@ -32,6 +32,7 @@ class M_RoleMenu extends CI_Model
       'PENGATURAN SISTEM' => [
         'kelola_admin' => 'Kelola Admin & Hak Akses',
         'kelola_menu'  => 'Kelola Menu Role',
+        'setting_wa_api' => 'Setting Token WA API',
       ],
     ];
   }

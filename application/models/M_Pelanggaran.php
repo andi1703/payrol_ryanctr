@@ -79,6 +79,46 @@ class M_Pelanggaran extends CI_Model
     return $this->db->delete($this->tPel, ['id' => $id]);
   }
 
+  /**
+   * Cek apakah karyawan sudah punya pelanggaran kategori "Telat%" pada tanggal yg sama.
+   * Digunakan untuk mencegah "Telat" + "Telat > 30 Menit" double input di hari yg sama.
+   *
+   * @param int    $karyawan_id
+   * @param string $tanggal       format Y-m-d
+   * @param int    $kategori_id   ID kategori yang akan disimpan
+   * @param int    $exclude_id    ID pelanggaran yang sedang diedit (null = tambah baru)
+   * @return array|false  data pelanggaran konflik, atau false jika tidak ada
+   */
+  public function get_konflik_telat($karyawan_id, $tanggal, $kategori_id, $exclude_id = null)
+  {
+    // Ambil semua kategori yang termasuk grup "Telat" (nama diawali 'Telat')
+    $telat_ids = $this->db
+      ->select('id')
+      ->like('nama_kategori', 'Telat', 'after')
+      ->get($this->tKat)
+      ->result_array();
+
+    if (empty($telat_ids)) return false;
+
+    $ids = array_column($telat_ids, 'id');
+
+    // Kategori yang akan disimpan harus termasuk grup Telat
+    if (!in_array((int)$kategori_id, array_map('intval', $ids))) return false;
+
+    // Cari pelanggaran Telat lain pada hari + karyawan yang sama
+    $this->db->select('p.id, kp.nama_kategori')
+      ->from($this->tPel . ' p')
+      ->join($this->tKat . ' kp', 'p.kategori_id = kp.id', 'left')
+      ->where('p.karyawan_id', (int)$karyawan_id)
+      ->where('p.tanggal',     $tanggal)
+      ->where_in('p.kategori_id', $ids)
+      ->where('p.kategori_id !=', (int)$kategori_id);
+
+    if ($exclude_id) $this->db->where('p.id !=', (int)$exclude_id);
+
+    return $this->db->get()->row_array() ?: false;
+  }
+
   // ── Laporan Bulanan (Pivot per hari) ──────────────────────
   public function get_laporan_bulanan($tgl_awal, $tgl_akhir, $jabatan = [])
   {

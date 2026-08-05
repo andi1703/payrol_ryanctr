@@ -1,5 +1,59 @@
-2026/05/07-15:36:10.748 1cf4 Creating DB C:\laragon\www\payrol_ryanctr\wa-service\wa-session\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb since it was missing.
-2026/05/07-15:36:10.758 1cf4 Reusing MANIFEST C:\laragon\www\payrol_ryanctr\wa-service\wa-session\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
-2026/05/07-17:06:58.947 1cf4 Level-0 table #5: started
-2026/05/07-17:06:59.004 1cf4 Level-0 table #5: 1049137 bytes OK
-2026/05/07-17:06:59.008 1cf4 Delete type=0 #3
+2026/07/06-13:38:26.374 44c8 Creating DB C:\laragon\www\payrol_ryanctr\wa-service\wa-session\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb since it was missing.
+2026/07/06-13:38:26.391 44c8 Reusing MANIFEST C:\laragon\www\payrol_ryanctr\wa-service\wa-session\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2026/07/06-15:10:24.898 48f4 Level-0 table #5: started
+2026/07/06-15:10:24.942 48f4 Level-0 table #5: 1146261 bytes OK
+2026/07/06-15:10:24.947 48f4 Delete type=0 #3
+2026/07/06-16:06:51.330 48f4 Level-0 table #7: started
+2026/07/06-16:06:51.387 48f4 Level-0 table #7: 896492 bytes OK
+2026/07/06-16:06:51.392 48f4 Delete type=0 #4
+2026/07/06-16:07:37.195 48f4 Compacting 1@1 + 1@2 files
+2026/07/06-16:07:37.253 48f4 Generated table #8@1: 10826 keys, 834863 bytes
+2026/07/06-16:07:37.253 48f4 Compacted 1@1 + 1@2 files => 834863 bytes
+2026/07/06-16:07:37.255 48f4 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/07/06-16:07:37.256 48f4 Delete type=2 #5
+2026/07/06-16:07:37.256 48f4 Delete type=2 #7
+2026/07/06-16:49:05.015 44c8 Level-0 table #10: started
+2026/07/06-16:49:05.060 44c8 Level-0 table #10: 806138 bytes OK
+2026/07/06-16:49:05.064 44c8 Delete type=0 #6
+2026/07/06-16:49:50.867 48f4 Compacting 1@1 + 1@2 files
+2026/07/06-16:49:50.958 48f4 Generated table #11@1: 13251 keys, 1195828 bytes
+2026/07/06-16:49:50.958 48f4 Compacted 1@1 + 1@2 files => 1195828 bytes
+2026/07/06-16:49:50.960 48f4 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/07/06-16:49:50.961 48f4 Delete type=2 #8
+2026/07/06-16:49:50.961 48f4 Delete type=2 #10
+2026/07/06-17:25:07.625 44c8 Level-0 table #13: started
+2026/07/06-17:25:07.669 44c8 Level-0 table #13: 787239 bytes OK
+2026/07/06-17:25:07.673 44c8 Delete type=0 #9
+2026/07/06-17:27:43.322 48f4 Compacting 1@1 + 1@2 files
+2026/07/06-17:27:43.414 48f4 Generated table #14@1: 15419 keys, 1549633 bytes
+2026/07/06-17:27:43.414 48f4 Compacted 1@1 + 1@2 files => 1549633 bytes
+2026/07/06-17:27:43.416 48f4 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/07/06-17:27:43.417 48f4 Delete type=2 #11
+2026/07/06-17:27:43.417 48f4 Delete type=2 #13
+2026/07/06-17:56:48.202 44c8 Level-0 table #16: started
+2026/07/06-17:56:48.239 44c8 Level-0 table #16: 763676 bytes OK
+2026/07/06-17:56:48.241 44c8 Delete type=0 #12
+2026/07/06-17:59:23.961 48f4 Compacting 1@1 + 1@2 files
+2026/07/06-17:59:24.058 48f4 Generated table #17@1: 17239 keys, 1900646 bytes
+2026/07/06-17:59:24.058 48f4 Compacted 1@1 + 1@2 files => 1900646 bytes
+2026/07/06-17:59:24.059 48f4 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/07/06-17:59:24.060 48f4 Delete type=2 #14
+2026/07/06-17:59:24.060 48f4 Delete type=2 #16
+2026/07/06-18:27:38.053 48f4 Level-0 table #19: started
+2026/07/06-18:27:38.076 48f4 Level-0 table #19: 747999 bytes OK
+2026/07/06-18:27:38.078 48f4 Delete type=0 #15
+2026/07/06-18:28:23.918 48f4 Compacting 1@1 + 1@2 files
+2026/07/06-18:28:24.019 48f4 Generated table #20@1: 18924 keys, 2232329 bytes
+2026/07/06-18:28:24.019 48f4 Compacted 1@1 + 1@2 files => 2232329 bytes
+2026/07/06-18:28:24.021 48f4 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/07/06-18:28:24.022 48f4 Delete type=2 #17
+2026/07/06-18:28:24.022 48f4 Delete type=2 #19
+2026/07/06-18:53:07.395 48f4 Level-0 table #22: started
+2026/07/06-18:53:07.435 48f4 Level-0 table #22: 726098 bytes OK
+2026/07/06-18:53:07.437 48f4 Delete type=0 #18
+2026/07/06-18:55:47.854 48f4 Compacting 1@1 + 1@2 files
+2026/07/06-18:55:47.987 48f4 Generated table #23@1: 20454 keys, 2569265 bytes
+2026/07/06-18:55:47.987 48f4 Compacted 1@1 + 1@2 files => 2569265 bytes
+2026/07/06-18:55:47.989 48f4 compacted to: files[ 0 0 1 0 0 0 0 ]
+2026/07/06-18:55:47.990 48f4 Delete type=2 #20
+2026/07/06-18:55:47.990 48f4 Delete type=2 #22

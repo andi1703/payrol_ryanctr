@@ -23,6 +23,7 @@
             $isGajiBulananActive  = (strpos($current, 'Back_Penggajian_Bulanan') !== false);
             $isUserActive         = (strpos($current, 'Back_User') !== false);
             $isRoleMenuActive     = (strpos($current, 'Back_RoleMenu') !== false);
+            $isWaApiSettingActive = (strpos($current, 'Back_WaApiSetting') !== false);
 
             // Hak akses menu berdasarkan role
             $id_role       = $this->session->userdata('id_role');
@@ -213,7 +214,7 @@
                     </li>
                 <?php endif; ?>
 
-                <?php if ($m('kelola_admin') || $m('kelola_menu')) : ?>
+                <?php if ($m('kelola_admin') || $m('kelola_menu') || $m('setting_wa_api')) : ?>
                     <li class="menu-title">PENGATURAN SISTEM</li>
                 <?php endif; ?>
 
@@ -231,6 +232,15 @@
                         <a href="<?php echo base_url('Back_RoleMenu'); ?>" class="waves-effect">
                             <i class="bx bx-menu"></i>
                             <span>Kelola Menu Role</span>
+                        </a>
+                    </li>
+                <?php endif; ?>
+
+                <?php if ($m('setting_wa_api')) : ?>
+                    <li class="<?php echo $isWaApiSettingActive ? 'mm-active' : ''; ?>">
+                        <a href="<?php echo base_url('Back_WaApiSetting'); ?>" class="waves-effect">
+                            <i class="bx bx-key"></i>
+                            <span>Setting Token WA API</span>
                         </a>
                     </li>
                 <?php endif; ?>

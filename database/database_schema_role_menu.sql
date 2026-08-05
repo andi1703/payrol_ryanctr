@@ -18,12 +18,12 @@ INSERT IGNORE INTO `tb_role_menu` (`id_role`, `menu_key`) VALUES
 (1,'master_data'),(1,'karyawan'),(1,'jabatan'),(1,'jam_kerja'),
 (1,'hari_libur'),(1,'cuti_bersama'),(1,'hak_cuti_jabatan'),
 (1,'potongan_poin'),(1,'kasbon'),(1,'laporan_gaji'),(1,'penggajian_bulanan'),
-(1,'kelola_admin'),(1,'kelola_menu');
+(1,'kelola_admin'),(1,'kelola_menu'),(1,'setting_wa_api');
 
 -- ── Admin Payroll: fokus penggajian ───────────────────────
 INSERT IGNORE INTO `tb_role_menu` (`id_role`, `menu_key`) VALUES
 (2,'dashboard'),(2,'karyawan'),(2,'jabatan'),
-(2,'potongan_poin'),(2,'kasbon'),(2,'laporan_gaji'),(2,'penggajian_bulanan');
+(2,'potongan_poin'),(2,'kasbon'),(2,'laporan_gaji'),(2,'penggajian_bulanan'),(2,'setting_wa_api');
 
 -- ── Admin Presensi: fokus absensi ─────────────────────────
 INSERT IGNORE INTO `tb_role_menu` (`id_role`, `menu_key`) VALUES

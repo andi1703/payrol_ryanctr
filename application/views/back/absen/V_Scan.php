@@ -731,9 +731,9 @@
     }
 
     /* SCANMANUAL */
-    /* #manualInput {
+    #manualInput {
       display: none;
-    } */
+    }
 
     #formIjin,
     #formSakit,
@@ -1023,7 +1023,6 @@
           </button>
         </div>
       </div><!-- /#hasilScan -->
-
     </div><!-- /.sheet-body -->
   </div><!-- /.bottom-sheet -->
 
@@ -1056,9 +1055,7 @@
       setTimeout(updateClock, 1000);
     })();
   </script>
-
   <?php $this->load->view('back/absen/V_Scan_js'); ?>
-
 </body>
 
 </html>

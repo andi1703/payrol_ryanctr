@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 
 <head>
@@ -419,6 +419,11 @@
       color: #fff;
     }
 
+    /* Row Nutritionist alfa highlight */
+    .row-alfa-nutri td {
+      background: #fff5f5 !important;
+    }
+
     /* ── State boxes ───────────────────────── */
     .state-box {
       padding: 60px 20px;
@@ -480,7 +485,8 @@
       var BASE = '<?php echo base_url(); ?>';
       var apiData = null,
         activeJab = 'Semua',
-        searchQ = '';
+        searchQ = '',
+        _tanggalDitampilkan = '';
 
       function esc(s) {
         return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -512,6 +518,11 @@
         return String(jab || '').replace(/\s+[A-Z]$/i, '').trim();
       }
 
+      // Cek apakah jabatan termasuk Nutritionist
+      function isNutritionist(jab) {
+        return /^nutritionist/i.test(String(jab || '').trim());
+      }
+
       function getAllKar() {
         if (!apiData) return [];
         var l = [];
@@ -527,10 +538,13 @@
 
       function getJabList() {
         if (!apiData) return [];
-        // Tampilkan tab jabatan yang punya minimal 1 karyawan hadir (non-alfa)
+        // Tampilkan tab jabatan yang punya minimal 1 karyawan hadir (non-alfa),
+        // ATAU jabatan Nutritionist (selalu tampilkan meski semua alfa)
         var hadirDepts = {};
         getAllKar().forEach(function(k) {
           if (k.status !== 'alfa') hadirDepts[k._jabatan_norm] = true;
+          // Nutritionist selalu tampil
+          if (isNutritionist(k._jabatan_norm)) hadirDepts[k._jabatan_norm] = true;
         });
         var seen = {},
           list = [];
@@ -565,18 +579,24 @@
       function renderAll() {
         if (!apiData) return;
         document.getElementById('headerSub').textContent = fmtLong(apiData.tanggal || '') + ' ▸';
+        _tanggalDitampilkan = apiData.tanggal || todayISO();
         var allKar = getAllKar();
-        var nonAlfaKar = allKar.filter(function(k) {
-          return k.status !== 'alfa';
+        // Untuk tampilan: non-alfa + Nutritionist yang alfa (dalam window ALFA)
+        var alfaWindowAktif = isNutriAlfaWindowNow(_tanggalDitampilkan);
+        var displayKar = allKar.filter(function(k) {
+          if (k.status !== 'alfa') return true;
+          if (isNutritionist(k._jabatan_norm)) return true; // selalu sertakan Nutri di list
+          return false;
         });
         var jabList = getJabList();
         if (activeJab !== 'Semua' && jabList.indexOf(activeJab) === -1) activeJab = 'Semua';
-        renderSummary(nonAlfaKar);
-        renderTabs(jabList, nonAlfaKar);
-        renderTable(nonAlfaKar);
+        renderSummary(displayKar);
+        renderTabs(jabList, displayKar);
+        renderTable(displayKar);
       }
 
       function renderSummary(allKar) {
+        var alfaWindowAktif = isNutriAlfaWindowNow(_tanggalDitampilkan);
         var c = {
           total: 0,
           hadir: 0,
@@ -589,6 +609,11 @@
         allKar.forEach(function(k) {
           c.total++;
           var s = k.status || 'alfa';
+          // Jika Nutritionist alfa tapi belum masuk window → jangan hitung sebagai ALFA
+          if (s === 'alfa' && isNutritionist(k._jabatan_norm) && !alfaWindowAktif) {
+            // Tidak dihitung sebagai ALFA, tidak dihitung sebagai HADIR juga
+            return;
+          }
           if (c[s] !== undefined) c[s]++;
           else c.alfa++;
         });
@@ -632,22 +657,64 @@
         }).join('');
       }
 
-      function renderTabs(jabList, nonAlfaKar) {
-        // Hitung karyawan belum absen per jabatan untuk ditampilkan di badge tab
+      function renderTabs(jabList, displayKar) {
+        // Hitung karyawan alfa per jabatan (hanya yang dalam window ALFA aktif)
+        var alfaWindowAktif = isNutriAlfaWindowNow(_tanggalDitampilkan);
         var alfaByDept = {};
         getAllKar().forEach(function(k) {
-          if (k.status === 'alfa') alfaByDept[k._jabatan_norm] = (alfaByDept[k._jabatan_norm] || 0) + 1;
+          if (k.status === 'alfa' && isNutritionist(k._jabatan_norm) && alfaWindowAktif) {
+            alfaByDept[k._jabatan_norm] = (alfaByDept[k._jabatan_norm] || 0) + 1;
+          }
         });
-        var html = '<div class="jab-tab' + (activeJab === 'Semua' ? ' active' : '') + '" data-jab="Semua">Semua (' + nonAlfaKar.length + ')</div>';
+        var html = '<div class="jab-tab' + (activeJab === 'Semua' ? ' active' : '') + '" data-jab="Semua">Semua (' + displayKar.length + ')</div>';
         jabList.forEach(function(jab) {
-          var belum = alfaByDept[jab] || 0;
-          html += '<div class="jab-tab' + (activeJab === jab ? ' active' : '') + '" data-jab="' + esc(jab) + '">' + esc(jab) + '</div>';
+          var alfaCount = alfaByDept[jab] || 0;
+          var alfaBadge = (alfaCount > 0)
+            ? ' <span style="background:#dc2626;color:#fff;border-radius:9px;padding:1px 6px;font-size:9px;font-weight:800;">' + alfaCount + '</span>'
+            : '';
+          html += '<div class="jab-tab' + (activeJab === jab ? ' active' : '') + '" data-jab="' + esc(jab) + '">' + esc(jab) + alfaBadge + '</div>';
         });
         document.getElementById('jabatanTabs').innerHTML = html;
       }
 
-      function renderTable(allKar) {
-        var list = allKar.filter(function(k) {
+      // Jadwal masuk Nutritionist: 09:00 (pagi) dan 21:00 (malam)
+      // ALFA hanya muncul jika:
+      //   Pagi : jam sekarang > 11:00 DAN < 12:00  (lebih 2 jam dari 09:00, sebelum reset 12:00)
+      //   Malam: jam sekarang > 23:00 DAN < 24:00  (lebih 2 jam dari 21:00, sebelum reset 00:00)
+      // Di luar window itu, Nutritionist yang belum absen TIDAK tampil ALFA.
+
+      /**
+       * Cek apakah saat ini adalah "window ALFA" untuk Nutritionist.
+       * @param {string} tanggal - tanggal yang sedang ditampilkan (YYYY-MM-DD)
+       * @returns {boolean} true jika badge ALFA boleh tampil
+       */
+      function isNutriAlfaWindowNow(tanggal) {
+        // Hanya berlaku untuk hari ini
+        var todayStr = todayISO();
+        if (tanggal !== todayStr) return true; // data historis: selalu tampilkan ALFA
+
+        var now = new Date();
+        var h = now.getHours();
+        var m = now.getMinutes();
+        var totalMenit = h * 60 + m;
+
+        // Window pagi : 11:00 (660) <= jam < 12:00 (720)
+        var pagi_start  = 11 * 60; // 11:00
+        var pagi_end    = 12 * 60; // 12:00 (reset)
+
+        // Window malam: 23:00 (1380) <= jam < 24:00 (1440)
+        var malam_start = 23 * 60; // 23:00
+        var malam_end   = 24 * 60; // 00:00 tengah malam (reset)
+
+        var dalamWindowPagi  = (totalMenit >= pagi_start  && totalMenit < pagi_end);
+        var dalamWindowMalam = (totalMenit >= malam_start && totalMenit < malam_end);
+
+        return dalamWindowPagi || dalamWindowMalam;
+      }
+
+
+      function renderTable(displayKar) {
+        var list = displayKar.filter(function(k) {
           if (activeJab !== 'Semua' && k._jabatan_norm !== activeJab) return false;
           if (searchQ) {
             var q = searchQ.toLowerCase();
@@ -665,20 +732,46 @@
           var st = k.status || 'alfa',
             jm = k.jam_masuk && k.jam_masuk !== '-' ? k.jam_masuk : null,
             jp = k.jam_pulang && k.jam_pulang !== '-' ? k.jam_pulang : null;
-          rows += '<tr>';
+
+          // Tentukan apakah baris ini Nutritionist yang belum absen (status alfa)
+          var isNutriAlfa = isNutritionist(k._jabatan_norm) && st === 'alfa';
+
+          // Apakah window ALFA aktif saat ini?
+          var alfaWindowAktif = isNutriAlfaWindowNow(_tanggalDitampilkan);
+
+          // Jika Nutri alfa tapi belum masuk window ALFA → tampil sebagai "belum absen" (dash)
+          var tampilAlfaBadge = isNutriAlfa && alfaWindowAktif;
+
+          var rowClass = tampilAlfaBadge ? ' class="row-alfa-nutri"' : '';
+
+          rows += '<tr' + rowClass + '>';
           rows += '<td><div class="td-nama">' + esc(k.nama) + '</div>' +
             (activeJab === 'Semua' ? '<div class="td-sub">' + esc(k._jabatan_norm) + '</div>' : '') +
             '</td>';
-          rows += '<td><span class="td-jam' + (jm ? '' : ' dash') + '">' + esc(jm || '—') + '</span></td>';
-          rows += '<td><span class="td-jam' + (jp ? '' : ' dash') + '">' + esc(jp || '—') + '</span></td>';
-          var badgeTd;
-          if (st === 'telat' && k.menit_telat > 0) {
-            badgeTd = '<span class="badge-status badge-telat">TELAT</span>' +
-              '<div style="font-size:10px;color:#92400e;margin-top:2px;font-weight:700;">' + fmtTelat(k.menit_telat) + '</div>';
+
+          if (isNutriAlfa && !alfaWindowAktif) {
+            // Belum masuk window ALFA: tampilkan dash saja, tanpa badge ALFA
+            rows += '<td><span class="td-jam dash">—</span></td>';
+            rows += '<td><span class="td-jam dash">—</span></td>';
+            rows += '<td><span class="td-jam dash" style="font-size:11px;">—</span></td>';
+          } else if (tampilAlfaBadge) {
+            // Dalam window ALFA: tampilkan badge ALFA merah
+            rows += '<td><span class="td-jam dash">—</span></td>';
+            rows += '<td><span class="td-jam dash">—</span></td>';
+            // Kolom status: badge ALFA merah
+            rows += '<td><span class="badge-status badge-alfa">ALFA</span></td>';
           } else {
-            badgeTd = '<span class="badge-status badge-' + esc(st) + '">' + st.toUpperCase() + '</span>';
+            rows += '<td><span class="td-jam' + (jm ? '' : ' dash') + '">' + esc(jm || '—') + '</span></td>';
+            rows += '<td><span class="td-jam' + (jp ? '' : ' dash') + '">' + esc(jp || '—') + '</span></td>';
+            var badgeTd;
+            if (st === 'telat' && k.menit_telat > 0) {
+              badgeTd = '<span class="badge-status badge-telat">TELAT</span>' +
+                '<div style="font-size:10px;color:#92400e;margin-top:2px;font-weight:700;">' + fmtTelat(k.menit_telat) + '</div>';
+            } else {
+              badgeTd = '<span class="badge-status badge-' + esc(st) + '">' + st.toUpperCase() + '</span>';
+            }
+            rows += '<td>' + badgeTd + '</td>';
           }
-          rows += '<td>' + badgeTd + '</td>';
           rows += '</tr>';
         });
         area.innerHTML = '<table class="att-table"><thead><tr><th>NAMA</th><th>MASUK</th><th>PULANG</th><th>STATUS</th></tr></thead><tbody>' + rows + '</tbody></table>';
@@ -728,10 +821,12 @@
           stimer = setTimeout(function() {
             searchQ = searchEl.value.trim();
             if (apiData) {
-              var nonAlfaKar = getAllKar().filter(function(k) {
-                return k.status !== 'alfa';
+              var displayKar = getAllKar().filter(function(k) {
+                if (k.status !== 'alfa') return true;
+                if (isNutritionist(k._jabatan_norm)) return true;
+                return false;
               });
-              renderTable(nonAlfaKar);
+              renderTable(displayKar);
             }
           }, 220);
         });
@@ -739,11 +834,13 @@
           var tab = e.target.closest('.jab-tab');
           if (!tab) return;
           activeJab = tab.dataset.jab;
-          var nonAlfaKar = getAllKar().filter(function(k) {
-            return k.status !== 'alfa';
+          var displayKar = getAllKar().filter(function(k) {
+            if (k.status !== 'alfa') return true;
+            if (isNutritionist(k._jabatan_norm)) return true;
+            return false;
           });
-          renderTabs(getJabList(), nonAlfaKar);
-          renderTable(nonAlfaKar);
+          renderTabs(getJabList(), displayKar);
+          renderTable(displayKar);
         });
       });
     })();

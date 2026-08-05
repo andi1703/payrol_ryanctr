@@ -889,13 +889,24 @@ class M_Absen extends CI_Model
     $data    = [];
     $backup  = [];
     $lembur  = [];
+    $alfa    = [];
     $labels  = [];
+
+    // Total karyawan aktif (dihitung sekali, berlaku untuk semua hari)
+    $this->db->where('active', 1);
+    $total_karyawan = $this->db->count_all_results('tb_karyawan');
+
+    // Coba juga dengan 'Y' jika hasilnya 0 (antisipasi tipe data berbeda)
+    if ($total_karyawan == 0) {
+      $this->db->where('active', 'Y');
+      $total_karyawan = $this->db->count_all_results('tb_karyawan');
+    }
 
     for ($i = $hari - 1; $i >= 0; $i--) {
       $tanggal = date('Y-m-d', strtotime("-$i days"));
       $label   = date('D, d M', strtotime("-$i days"));
 
-      // Total hadir hari itu
+      // Total hadir hari itu (yang scan masuk)
       $this->db->where('tanggal', $tanggal);
       $this->db->where('jam_scan_masuk IS NOT NULL', null, false);
       $total = $this->db->count_all_results($this->table);
@@ -912,17 +923,23 @@ class M_Absen extends CI_Model
       $this->db->where('kategori_absen', 'lembur');
       $cnt_lembur = $this->db->count_all_results($this->table);
 
+      // Alfa = karyawan aktif - yang hadir hari itu (tidak boleh negatif)
+      $cnt_alfa = max(0, $total_karyawan - $total);
+
       $labels[]  = $label;
       $data[]    = $total;
       $backup[]  = $cnt_backup;
       $lembur[]  = $cnt_lembur;
+      $alfa[]    = $cnt_alfa;
     }
 
     return [
-      'labels' => $labels,
-      'data'   => $data,
-      'backup' => $backup,
-      'lembur' => $lembur,
+      'labels'          => $labels,
+      'data'            => $data,
+      'backup'          => $backup,
+      'lembur'          => $lembur,
+      'alfa'            => $alfa,
+      'total_karyawan'  => $total_karyawan,
     ];
   }
 

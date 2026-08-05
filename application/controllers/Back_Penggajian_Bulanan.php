@@ -10,6 +10,7 @@ class Back_Penggajian_Bulanan extends CI_Controller
     $this->load->library(['session']);
     $this->load->database();
     $this->load->model('M_Penggajian_Bulanan', 'mGaji');
+    $this->load->model('M_WaApiSetting', 'mWaApiSetting');
   }
 
   // ── Halaman Utama ──────────────────────────────────────────────────────
@@ -571,6 +572,24 @@ class Back_Penggajian_Bulanan extends CI_Controller
     echo json_encode($data ?: ['status' => 'error', 'is_ready' => false]);
   }
 
+  // ── API: Ambil mode channel kirim WA ───────────────────────────────────
+
+  public function api_wa_channel_config()
+  {
+    header('Content-Type: application/json');
+    $cfg = $this->mWaApiSetting->get_setting();
+
+    $mode = $cfg['mode'] ?? 'wa_service';
+    $apiReady = ($mode === 'wa_api_token' && !empty(trim((string)($cfg['api_token'] ?? ''))));
+
+    echo json_encode([
+      'status' => 'success',
+      'mode' => $mode,
+      'is_ready' => ($mode === 'wa_service') ? true : $apiReady,
+      'needs_token' => ($mode === 'wa_api_token' && !$apiReady),
+    ]);
+  }
+
   // ── API: Generate PDF Slip (simpan ke temp folder) ────────────────────
 
   public function api_generate_slip_pdf($id)
@@ -700,12 +719,51 @@ class Back_Penggajian_Bulanan extends CI_Controller
     $msg .= "_Terima kasih sudah bekerja keras!_\n";
     $msg .= "_- Management PT. Ryan Catering_";
 
-    // 3. Kirim ke WA Service via cURL
+    // 3. Kirim berdasarkan mode channel
+    $cfg = $this->mWaApiSetting->get_setting();
+    $mode = $cfg['mode'] ?? 'wa_service';
+
+    if ($mode === 'wa_api_token') {
+      $pdfPublicUrl = base_url('sw-content/slip-pdf/' . rawurlencode($filename));
+      $send = $this->send_via_wa_api_token($cfg, $no_wa, $msg, $pdfPublicUrl);
+    } else {
+      $send = $this->send_via_wa_service($no_wa, $msg, $filepath);
+    }
+
+    if ($send['status'] === 'success') {
+      echo json_encode(['status' => 'success', 'message' => 'Slip gaji berhasil dikirim ke ' . $item['nama']]);
+      return;
+    }
+
+    echo json_encode(['status' => 'error', 'message' => $send['message']]);
+  }
+
+  private function normalize_wa_number($phone)
+  {
+    $digits = preg_replace('/\D+/', '', (string) $phone);
+    if ($digits === '') {
+      return '';
+    }
+
+    if (strpos($digits, '0') === 0) {
+      $digits = '62' . substr($digits, 1);
+    }
+
+    if (strpos($digits, '62') !== 0) {
+      $digits = '62' . ltrim($digits, '0');
+    }
+
+    return $digits;
+  }
+
+  private function send_via_wa_service($no_wa, $msg, $filepath)
+  {
     $payload = json_encode([
       'phone'    => $no_wa,
       'message'  => $msg,
       'pdf_path' => $filepath,
     ]);
+
     $ch = curl_init('http://127.0.0.1:3001/send');
     curl_setopt_array($ch, [
       CURLOPT_RETURNTRANSFER => true,
@@ -721,19 +779,89 @@ class Back_Penggajian_Bulanan extends CI_Controller
     curl_close($ch);
 
     if ($resp === false || $httpCode === 0) {
-      echo json_encode(['status' => 'error', 'message' => 'WA Service tidak berjalan. (' . $curlErr . ')']);
-      return;
+      return ['status' => 'error', 'message' => 'WA Service tidak berjalan. (' . $curlErr . ')'];
     }
+
     $result = json_decode($resp, true);
     if ($result === null) {
-      echo json_encode(['status' => 'error', 'message' => 'Response WA Service tidak valid: ' . substr($resp, 0, 200)]);
-      return;
+      return ['status' => 'error', 'message' => 'Response WA Service tidak valid: ' . substr($resp, 0, 200)];
     }
+
     if (!empty($result['success'])) {
-      echo json_encode(['status' => 'success', 'message' => 'Slip gaji berhasil dikirim ke ' . $item['nama']]);
-    } else {
-      echo json_encode(['status' => 'error', 'message' => $result['error'] ?? 'WA Service error (no message)']);
+      return ['status' => 'success'];
     }
+
+    return ['status' => 'error', 'message' => $result['error'] ?? 'WA Service error (no message)'];
+  }
+
+  private function send_via_wa_api_token($cfg, $no_wa, $msg, $pdfPublicUrl)
+  {
+    $apiUrl = trim((string)($cfg['api_url'] ?? ''));
+    $apiToken = trim((string)($cfg['api_token'] ?? ''));
+
+    if ($apiUrl === '' || $apiToken === '') {
+      return ['status' => 'error', 'message' => 'Mode Token WA API aktif, tetapi API URL / token belum disetting.'];
+    }
+
+    $target = $this->normalize_wa_number($no_wa);
+    if ($target === '') {
+      return ['status' => 'error', 'message' => 'Nomor WA tidak valid.'];
+    }
+
+    $finalMessage = $msg . "\n\n📄 Link Slip PDF:\n" . $pdfPublicUrl;
+
+    // Format payload kompatibel dengan provider WA API berbasis token (contoh Fonnte).
+    $postFields = [
+      'target' => $target,
+      'message' => $finalMessage,
+      'url' => $pdfPublicUrl,
+      'filename' => 'slip-gaji.pdf',
+      'countryCode' => '62',
+    ];
+
+    $ch = curl_init($apiUrl);
+    curl_setopt_array($ch, [
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_POST => true,
+      CURLOPT_POSTFIELDS => http_build_query($postFields),
+      CURLOPT_HTTPHEADER => [
+        'Authorization: ' . $apiToken,
+        'Content-Type: application/x-www-form-urlencoded',
+      ],
+      CURLOPT_TIMEOUT => 30,
+      CURLOPT_CONNECTTIMEOUT => 5,
+    ]);
+
+    $resp = curl_exec($ch);
+    $curlErr = curl_error($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($resp === false || $httpCode === 0) {
+      return ['status' => 'error', 'message' => 'WA API tidak dapat dijangkau. (' . $curlErr . ')'];
+    }
+
+    if ($httpCode >= 400) {
+      return ['status' => 'error', 'message' => 'WA API mengembalikan HTTP ' . $httpCode . '.'];
+    }
+
+    $result = json_decode($resp, true);
+    if ($result !== null) {
+      if (
+        (!empty($result['status']) && in_array(strtolower((string)$result['status']), ['true', 'success', 'sent'], true)) ||
+        (!empty($result['success']))
+      ) {
+        return ['status' => 'success'];
+      }
+
+      if (!empty($result['message']) && stripos((string)$result['message'], 'success') !== false) {
+        return ['status' => 'success'];
+      }
+
+      return ['status' => 'error', 'message' => (string)($result['reason'] ?? $result['message'] ?? 'WA API mengembalikan response gagal.')];
+    }
+
+    return ['status' => 'success'];
   }
 
   // ── API: Kirim WA Bulk Otomatis ────────────────────────────────────────
